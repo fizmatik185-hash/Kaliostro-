@@ -80,16 +80,48 @@ export function readSlot(slot:Slot,store?:Storage):Snapshot|null{
     return raw?decode(raw):null
   }catch{return null}
 }
-export function writeSlot(s:State,slot:Slot='auto',store?:Storage):boolean{
+export function writeSlot(s:State,slot:Slot='auto',store?:Storage,preserveOld=false):boolean{
   try{
     const storage=store||localStorage
     const raw=encode(s)
     decode(raw)
     if(slot==='auto'){
       const prev=readSlot('auto',storage)
-      if(prev&&(prev.state.week!==s.week||s.mode==='lost'&&prev.state.mode!=='lost'||prev.state.hero.name!==s.hero.name))storage.setItem(keyFor('backup'),encode(prev.state,prev.time))
+      if(prev&&(preserveOld||prev.state.week!==s.week||s.mode==='lost'&&prev.state.mode!=='lost'||prev.state.hero.name!==s.hero.name))storage.setItem(keyFor('backup'),encode(prev.state,prev.time))
     }
     storage.setItem(keyFor(slot),raw)
     return true
   }catch{return false}
+}
+
+// A tab may be suspended with a game still open. Never let its pagehide or
+// visibility handler replace another tab's campaign with a stale snapshot.
+export class AutoSaveSession{
+  private raw:string|null=null
+  private last=''
+  private storage?:Storage
+  constructor(store?:Storage){
+    try{
+      this.storage=store||localStorage
+      this.raw=this.storage.getItem(keyFor('auto'))
+      const snapshot=readSlot('auto',this.storage)
+      if(snapshot)this.last=encode(snapshot.state,0)
+    }catch{this.storage=undefined}
+  }
+  diverged(){
+    try{return !!this.storage&&this.storage.getItem(keyFor('auto'))!==this.raw}
+    catch{return false}
+  }
+  save(s:State,replace=false):'ok'|'conflict'|'unavailable'{
+    if(!this.storage)return 'unavailable'
+    if(this.diverged())return 'conflict'
+    const current=encode(s,0)
+    if(current===this.last)return 'ok'
+    if(!writeSlot(s,'auto',this.storage,replace))return 'unavailable'
+    try{
+      this.raw=this.storage.getItem(keyFor('auto'))
+      this.last=current
+      return 'ok'
+    }catch{return 'unavailable'}
+  }
 }

@@ -10,10 +10,10 @@ import { moreMenu } from './hud'
 import { ending,event,forecast,report } from './story'
 import { help,pause,saves,settings } from './system'
 
-export function windowContent(page:string,reply:string,s?:State,p?:Plan){
+export function windowContent(page:string,reply:string,s?:State,p?:Plan,stale=false){
  const [name,arg]=page.split(':')
  switch(name){
-   case 'saves':return saves(s)
+   case 'saves':return saves(s,stale)
    case 'help':return help(s)
    case 'settings':return settings(s)
  }

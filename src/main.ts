@@ -1,6 +1,7 @@
 import './base.css'
 import './ui/common.css'
 import './ui/hud.css'
+import { initOffline,prepareOffline } from './offline'
 import { score } from './audio'
 import { building,place } from './content/catalog'
 import { isDistrict,restoration } from './content/works'
@@ -11,7 +12,7 @@ import { execute } from './sim/actions'
 import { goodsText,newGame,safeName,wars } from './sim/core'
 import { plan } from './sim/economy'
 import { nations,people,type Difficulty,type Kind,type Move,type Nation,type Person,type Plan,type Point,type Scene,type Sex,type Site,type State } from './sim/model'
-import { decode,encode,MAX_SAVE_BYTES,readSlot,writeSlot,type Slot } from './sim/save'
+import { AutoSaveSession,decode,encode,keyFor,MAX_SAVE_BYTES,readSlot,writeSlot,type Slot } from './sim/save'
 import { areaFor,arrivals,buildingAt,center,deposits,distance,grid,inside,outdoor,perimeter,point,quarters,siteAt,sites,suggest,whereabouts } from './sim/world'
 import { hud } from './ui/hud'
 import { confirmMove,eventReply,loading,notice } from './ui/story'
@@ -31,6 +32,7 @@ let sceneAsset=''
 let choice:Creation|undefined
 let page='',reply='',overlay='',pending:State|undefined
 let busy=false,folded=false,storageWarning=false
+let autosave=new AutoSaveSession(),stale=false
 let lastFocus:HTMLElement|null=null
 let previousPage=''
 let fileInput:HTMLInputElement|undefined
@@ -56,9 +58,15 @@ const map=new MapView(canvas,{
  fail:reason=>notice(reason,true),
 })
 const ended=()=>state&&(state.mode==='lost'||state.mode==='won')
-function save(slot:Slot='auto'){
+function warnConflict(){
+ if(!stale)notice('В другой вкладке изменилась партия. Автосохранение здесь приостановлено. Запишите игру в ручной слот.',true)
+ stale=true
+}
+function save(slot:Slot='auto',replace=false){
  if(!state)return false
- const ok=writeSlot(state,slot)
+ const result=slot==='auto'?autosave.save(state,replace):writeSlot(state,slot)?'ok':'unavailable'
+ if(result==='conflict'){warnConflict();return false}
+ const ok=result==='ok'
  if(!ok&&(!storageWarning||slot!=='auto')){
   notice('Не удалось сохранить в браузере. Экспортируйте партию в файл через меню.',true)
   storageWarning=true
@@ -109,7 +117,7 @@ function show(next='',said='',preserve=false){
  if(!page&&next)lastFocus=document.activeElement as HTMLElement
  previousPage=page
  page=next;reply=said
- const html=next?windowContent(next,said,state,preview):''
+ const html=next?windowContent(next,said,state,preview,stale):''
  if(next&&!html)page=''
  content(html,preserve)
 }
@@ -158,9 +166,11 @@ async function bind(next:State,reset=false){
  return true
 }
 async function launch(s:State){
+ const guard=new AutoSaveSession()
  if(!await bind(s,true))return
  folded=false;map.cancel()
- save()
+ autosave=guard;stale=false;storageWarning=false
+ save('auto',true)
  paintFront()
  show(ended()?'end':s.event?'event':'')
  score.cue('bell')
@@ -463,6 +473,7 @@ async function handle(command:string){
  case 'import':importGame();return
  case 'export':exportGame();return
  case 'openFile':if(pending){await launch(pending);pending=undefined}return
+ case 'offline':await prepareOffline();return
  case 'quality':settingChange('quality',arg);show('settings','',true);return
  case 'mute':settingChange('sound',!prefs.sound);paintFront();if(page)show(page,reply,true);return
  case 'full':
@@ -480,7 +491,7 @@ async function handle(command:string){
   return
  case 'leave':
    if(save())title()
-   else dialog(confirmDialog('Выйти без сохранения?','Браузер не смог записать партию. Сохраните файл через «Экспорт».','title','Выйти',true))
+   else dialog(confirmDialog('Выйти без сохранения?',stale?'Автосохранение изменилось в другой вкладке. Запишите местную партию в свободный ручной слот или экспортируйте её.':'Браузер не смог записать партию. Сохраните файл через «Экспорт».','title','Выйти',true))
    return
  }
  if(!state)return
@@ -575,14 +586,18 @@ window.addEventListener('keydown',e=>{
 window.addEventListener('keyup',e=>map.key(e.code,false))
 document.addEventListener('pointerdown',()=>score.unlock(),{passive:true})
 document.addEventListener('visibilitychange',()=>{syncSound();if(document.hidden&&state)save()})
+window.addEventListener('storage',e=>{
+ if(e.key!==null&&e.key!==keyFor('auto'))return
+ if(state&&autosave.diverged()){
+   warnConflict()
+   if(page==='saves'&&!overlay)show('saves','',true)
+ }
+ if(!state&&!choice&&!page)paintFront()
+})
 window.addEventListener('pagehide',()=>{if(state)save()})
 
 syncSettings()
 el('boot').remove()
 stage.hidden=false
 title()
-if(import.meta.env.PROD&&'serviceWorker' in navigator){
- window.addEventListener('load',()=>navigator.serviceWorker.register(import.meta.env.BASE_URL+'sw.js',{updateViaCache:'none'}).catch(()=>{
-   notice('Офлайн-режим недоступен в этом браузере.',true)
- }))
-}
+initOffline()

@@ -1,3 +1,4 @@
+import { offlineStatus } from '../offline'
 import { difficulty } from '../content/catalog'
 import { dateOf } from '../sim/core'
 import type { State } from '../sim/model'
@@ -20,6 +21,7 @@ export function pause(s:State){
 const choice=(key:keyof Preferences,label:string)=>'<label class="toggle-label"><input type="checkbox" data-setting="'+key+'" '+(prefs[key]?'checked':'')+'/>'+icon('check')+label+'</label>'
 const slider=(key:keyof Preferences,label:string)=>'<label class="slider"><span>'+label+'</span><input type="range" data-setting="'+key+'" value="'+prefs[key]+'" min="0" max="100"><output>'+prefs[key]+'%</output></label>'
 export function settings(s?:State){
+  const offline=offlineStatus()
   const levels={auto:'Авто',high:'Высокое',low:'Экономное'}
   return drawer('settings',
     head('Звук')+
@@ -30,12 +32,15 @@ export function settings(s?:State){
     card(choice('motion','Погодные эффекты и анимация')+choice('names','Подписи на карте')+choice('large','Увеличенный текст в меню')+choice('confirmWeek','Прогноз перед завершением недели'))+
     (s?act(s,{type:'guide'},{glyph:'help'}):'')+
     (document.fullscreenEnabled?nav('full',document.fullscreenElement?'Выйти из полноэкранного режима':'На весь экран','full'):'')+
-    sub('Калиостро · 1.0.0 · Настройки сохраняются на устройстве.'),
+    head('Игра без сети')+
+    '<p class="tiny soft" id="offline-status" role="status" data-state="'+offline.status+'">'+offline.message+'</p>'+
+    '<div id="offline-retry" '+(offline.status==='failed'?'':'hidden')+'>'+nav('offline','Повторить загрузку','load')+'</div>'+
+    sub('Калиостро · '+__GAME_VERSION__+' · Настройки сохраняются на устройстве.'),
     {back:s?'pause':'dismiss'})
 }
 export const slotLabel=(slot:Slot)=>slot==='auto'?'Автосохранение':slot==='backup'?'Резервная копия':'Слот '+slot
 const timeFormat=new Intl.DateTimeFormat('ru-RU',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})
-export function saves(s?:State){
+export function saves(s?:State,stale=false){
  const list=slots.map(slot=>{
   const item=readSlot(slot),a=item?.state
   const manual=slot!=='backup'&&slot!=='auto'
@@ -46,9 +51,10 @@ export function saves(s?:State){
    (a||saveHere?row(saveHere?nav('save:'+slot,'Записать','save'):'',a?nav('load:'+slot,'Загрузить','load','main'):''):''))
  }).join('')
  return drawer('saves',
+  (s&&stale?tip('Автосохранение изменено в другой вкладке. Экспортируйте эту партию или запишите её в свободный слот. Загрузите нужную версию, чтобы возобновить автосохранение.','warn','warning'):'')+
   tip('Партия хранится в этом браузере. Для переноса на другое устройство сохраните файл и откройте его через «Импорт».','info')+
   row(s||readSlot('auto')?nav('export','Экспорт','export'):'',nav('import','Импорт','import'))+list+
-  sub('Резервная копия хранит состояние перед последней сменой недели или поражением.'),{back:s?'pause':'dismiss'})
+  sub('Резервная копия хранит состояние перед последней сменой недели, сменой партии или поражением.'),{back:s?'pause':'dismiss'})
 }
 const helpSections=[
  ['Как начать','Наследуйте корону и восстановите Калиостро. На площади вас ждёт камеристка Лида. Коснитесь её или откройте «Двор». В журнале есть шесть целей. Выполните их одновременно к концу недели, чтобы победить.'],
@@ -71,7 +77,7 @@ export function help(s?:State){
    tip('Откройте нужную главу. На маленьких экранах часть разделов находится в меню «Ещё».','help')+
    helpSections.map(([title,body],i)=>'<details '+(i===0?'open':'')+'><summary>'+title+icon('expand')+'</summary>'+text(body)+'</details>').join('')+
    (s?act(s,{type:'guide'},{glyph:'help'}):'')+
-   head('О проекте')+text('Калиостро · 1.0.0')+
+   head('О проекте')+text('Калиостро · '+__GAME_VERSION__)+
    sub('Самостоятельная игра. Персонажи созданы на основе предоставленных автором моделей. Иллюстрации и звук подготовлены для этой игры. Шрифты Alegreya, Cormorant Garamond, Manrope. Значки Lucide.'),{back:s?'pause':'dismiss'})
 }
 export function confirmDialog(title:string,message:string,action:string,caption:string,alert=false){

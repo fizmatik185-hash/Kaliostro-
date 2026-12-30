@@ -12,7 +12,7 @@ export function titleScreen(canResume:boolean){
   ib('mute',prefsIcon(),prefsText(),'orb')+(document.fullscreenEnabled?ib('full','full','Во весь экран','orb'):'')+'</div>'+
   '<div class="title-main"><div class="identity">'+crest('main-crest')+'<h1>Калиостро</h1>'+line()+'</div>'+
   '<div class="main-menu">'+(canResume?menuButton('resume','Продолжить','play',true):'')+menuButton('new','Новая игра',canResume?'feather':'crown',!canResume)+menuButton('saves','Загрузить игру','book')+menuButton('settings','Настройки','settings')+'</div></div>'+
-  '<footer class="title-foot">'+button('help',icon('help')+'Как играть','quiet')+'<span>v1.0.0</span></footer></div>'
+  '<footer class="title-foot">'+button('help',icon('help')+'Как играть','quiet')+'<span>v'+__GAME_VERSION__+'</span></footer></div>'
 }
 export const prefsIcon=()=>preferences.sound?'sound':'mute'
 export const prefsText=()=>preferences.sound?'Выключить звук':'Включить звук'

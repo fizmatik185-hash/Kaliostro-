@@ -9,7 +9,7 @@ import { events } from '../src/content/events'
 import { canPass } from '../src/sim/politics'
 import { strength,matchup } from '../src/sim/war'
 import { objectives } from '../src/sim/campaign'
-import { decode,encode,writeSlot,readSlot } from '../src/sim/save'
+import { AutoSaveSession,decode,encode,writeSlot,readSlot } from '../src/sim/save'
 import { peaceful, Run } from './harness'
 
 test('All sites, mines, arrivals and foreign envoys have a reachable interaction cell',()=>{
@@ -216,4 +216,29 @@ test('The cult, a revolt and an authority crisis can end a reign independently',
    if(crisis==='coup'){r.s.authority=1;r.s.tax=20}
    r.next();assert.equal(r.s.mode,'lost',crisis)
  }
+})
+
+test('Suspended tab cannot replace newer progress and a new reign leaves a backup',()=>{
+ const map=new Map<string,string>()
+ const storage={getItem:(k:string)=>map.get(k)??null,setItem:(k:string,v:string)=>{map.set(k,v)}} as Storage
+ const s=newGame()
+ const a=new AutoSaveSession(storage)
+ assert.equal(a.save(s),'ok')
+ const b=new AutoSaveSession(storage)
+ assert.equal(b.save(readSlot('auto',storage)!.state,true),'ok')
+ assert.equal(a.diverged(),false)
+ const newer=execute(s,{type:'next'}).state
+ assert.equal(b.save(newer),'ok')
+ assert.equal(a.save(s),'conflict')
+ assert.equal(readSlot('auto',storage)!.state.week,1)
+ assert.ok(writeSlot(s,'2',storage))
+ assert.equal(readSlot('2',storage)!.state.week,0)
+ const c=new AutoSaveSession(storage)
+ const other=newGame('queen','Элиана','hard',891)
+ assert.equal(c.save(other,true),'ok')
+ assert.equal(readSlot('backup',storage)!.state.week,1)
+ const over=newGame('queen','Элиана','normal',900)
+ assert.equal(c.save(over,true),'ok')
+ assert.equal(readSlot('backup',storage)!.state.difficulty,'hard')
+ assert.equal(readSlot('auto',storage)!.state.difficulty,'normal')
 })

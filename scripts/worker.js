@@ -2,23 +2,44 @@
 const base=self.registration.scope
 const prefix='kaliostro:'+new URL(base).pathname+':'
 const name=prefix+VERSION
-const urls=FILES.map(file=>new URL(file,base).href)
-const allowed=new Set(urls)
+const digests=Object.entries(FILES)
+const allowed=new Set(digests.map(([file])=>new URL(file,base).href))
+const indexURL=new URL('__kaliostro_file_index__',base).href
 const documentURL=new URL('index.html',base).href
 self.addEventListener('install',event=>{
  event.waitUntil((async()=>{
    const cache=await caches.open(name)
    // A failed installation never takes control from a working edition.
-   const queue=urls.slice()
+   // The previous edition stays usable during an update. Copy unchanged
+   // assets locally and verify new transfers before marking this cache ready.
+   const prior=(await caches.keys()).filter(k=>k.startsWith(prefix)&&k!==name).pop()
+   const previous=prior&&await caches.open(prior)
+   const marker=previous&&await previous.match(indexURL)
+   const old=marker?await marker.json():{}
+   const queue=digests.slice()
    const take=async()=>{
      while(queue.length){
-       const url=queue.shift()
-       const response=await fetch(url,{cache:'reload',credentials:'same-origin'})
-       if(!response.ok||response.redirected)throw new Error('Asset unavailable · '+url)
+       const [path,integrity]=queue.shift()
+       const url=new URL(path,base).href
+       let response=previous&&old[path]===integrity&&await previous.match(url)
+       if(!response){
+         try{
+           response=await fetch(url,{integrity,cache:'no-cache',credentials:'same-origin'})
+         }catch{
+           response=await fetch(url+'?release='+VERSION,{integrity,cache:'reload',credentials:'same-origin'})
+         }
+       }
+       if(!response.ok||response.redirected)throw new Error('Asset unavailable · '+path)
        await cache.put(url,response)
      }
    }
-   await Promise.all(Array.from({length:4},take))
+   const transfers=await Promise.allSettled(Array.from({length:4},take))
+   const failed=transfers.find(result=>result.status==='rejected')
+   if(failed){
+     await caches.delete(name)
+     throw failed.reason
+   }
+   await cache.put(indexURL,new Response(JSON.stringify(FILES)))
  })())
 })
 self.addEventListener('activate',event=>{

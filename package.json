@@ -1,6 +1,6 @@
 {
   "name": "kaliostro",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -18,7 +18,8 @@
     "test:layout": "node tests/layout.mjs",
     "profile": "node tests/performance.mjs",
     "verify": "npm test && npm run build && npm run test:layout && npm run test:browser",
-    "test:campaign": "tsx tests/campaign.mjs"
+    "test:campaign": "tsx tests/campaign.mjs",
+    "test:offline": "node tests/offline.mjs"
   },
   "devDependencies": {
     "@types/node": "^24.19.5",
