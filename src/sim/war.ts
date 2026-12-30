@@ -2,6 +2,8 @@ import { charter } from '../content/confidants'
 import { built } from '../content/works'
 import { country } from '../content/catalog'
 import { adjust, allies, clamp, lands, loyal, note, rng, season } from './core'
+import { loseProvince,mandate,policies } from './provinces'
+import { arrivals } from './world'
 import { levels } from './economy'
 import { nations, type Cost, type Nation, type State, type Tactic } from './model'
 
@@ -12,8 +14,12 @@ export function strength(s:State){
     +Math.min(s.stock.cannons,Math.floor(s.army/4))*8
     +(loyal(s,'general')?8:0)+(s.techs.includes('rifling')?3*Math.floor(armed/4):0)
     +alliesPower+(s.nations.north.agent?10:0)+(built(s,'citadel')?8:0)
-  const defence=power+(charter(s,'general')?9:0)+(built(s,'citadel')?18:0)+levels(s,'fort')*14+s.guards*8+(s.laws.includes('service')?12:0)+(allies(s).includes('north')?10:0)
-  return {power,defence,armed,alliesPower}
+  const frontier=nations.reduce((sum,id)=>{
+    const rule=mandate(s,id)
+    return sum+(rule?policies(id)[rule].defence:0)
+  },0)
+  const defence=power+frontier+(charter(s,'general')?9:0)+(built(s,'citadel')?18:0)+levels(s,'fort')*14+s.guards*8+(s.laws.includes('service')?12:0)+(allies(s).includes('north')?10:0)
+  return {power,defence,armed,alliesPower,frontier}
 }
 export const enemy=(s:State,id:Nation)=>{
   const n=s.nations[id]
@@ -26,17 +32,21 @@ export function matchup(s:State,id:Nation,how:Tactic|'defend'){
   const ours=how==='defend'?defence:power+bonus
   const theirs=enemy(s,id)
   const cost:Cost=how==='defend'?{}:{seals:1,food:(how==='siege'?14:9)*(season(s)===3?2:1)-(s.techs.includes('supply')?4:0)-(charter(s,'coast')?3:0),gold:how==='flank'?18:12}
-  const chance=clamp(50+(ours-theirs)*2,0,100)
-  return {ours,theirs,chance,cost,bonus}
+  const chance=s.army>0?clamp(50+(ours-theirs)*2,0,100):0
+  const casualty=(win:boolean)=>{
+    const troops=Math.min(s.army,Math.ceil(theirs/(win?17:10)*(how==='charge'?1.38:how==='siege'?.65:1)))
+    const weapons=Math.min(s.stock.rifles,Math.ceil(troops*(win?.35:.75)))
+    return {troops,weapons}
+  }
+  return {ours,theirs,chance,cost,bonus,victory:casualty(true),defeat:casualty(false)}
 }
 export function fight(s:State,id:Nation,how:Tactic|'defend'){
   const n=s.nations[id]
-  const {chance,theirs}=matchup(s,id,how)
+  const {chance,victory,defeat}=matchup(s,id,how)
   const win=s.army>0&&rng(s)*100<chance
   const defending=how==='defend'
   const name=country[id].name
-  const losses=Math.min(s.army,Math.ceil(theirs/(win?17:10)*(how==='charge'?1.38:how==='siege'?.65:1)))
-  const weapons=Math.min(s.stock.rifles,Math.ceil(losses*(win?.35:.75)))
+  const {troops:losses,weapons}=win?victory:defeat
   adjust(s,{army:-losses,rifles:-weapons})
   let message=''
   if(win){
@@ -61,6 +71,7 @@ export function fight(s:State,id:Nation,how:Tactic|'defend'){
   }else{
     n.army=Math.max(16,n.army-3)
     n.lands--
+    if(n.lands<=0)loseProvince(s,id)
     const gold=Math.min(s.stock.gold,30+Math.round(s.stock.gold*.12))
     const food=Math.min(s.stock.food,12)
     adjust(s,{gold:-gold,food:-food,authority:-9,folk:-4,nobles:-5})
@@ -71,6 +82,11 @@ export function fight(s:State,id:Nation,how:Tactic|'defend'){
   const outcome=(win?'Победа. ':'Поражение. ')+message+' Потери · '+losses+' солд., '+weapons+' руж.'
   note(s,outcome)
   return outcome
+}
+export function recall(s:State,id:Nation){
+  if(s.hero.scene!==id)return ''
+  Object.assign(s.hero,arrivals.capital,{scene:'capital',dir:0})
+  return ' Посольство вернулось в Калиостро.'
 }
 export function foreignWeek(s:State,news:string[]){
   for(const id of nations){
@@ -95,7 +111,7 @@ export function foreignWeek(s:State,news:string[]){
     }
     if(n.favor<=12&&s.week>=5){
       n.status='war';n.trade=false;n.invasion=s.week+3
-      news.push(country[id].name+' объявляет войну. До вторжения 3 недели.')
+      news.push(country[id].name+' объявляет войну. До вторжения 3 недели.'+recall(s,id))
     }
   }
 }

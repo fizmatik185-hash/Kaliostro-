@@ -3,6 +3,7 @@ import { built } from '../content/works'
 import { building } from '../content/catalog'
 import { goods, nations, type Building, type Cargo, type Good, type Kind, type Plan, type State, type Stock, type Cost, type Line } from './model'
 import { clamp, combine, lands, loyal, owns, recordOf, season } from './core'
+import { mandate, policies } from './provinces'
 import { key, railPath } from './world'
 
 export function upgradeCost(b:Building):Cost{
@@ -57,6 +58,13 @@ export function plan(s:State):Plan{
   if(built(s,'citadel'))post('Западная цитадель',{gold:-4})
   post('Торговые договоры',{gold:trade*7})
   post('Союзы и подданные',{gold:(port?12:0)+(s.nations.east.agent?9:0),food:south?5:0})
+  for(const id of nations){
+    const rule=mandate(s,id)
+    if(rule){
+      const p=policies(id)[rule]
+      post(p.title,p.income)
+    }
+  }
   post('Двор и гарнизон',{gold:-salary})
   if(!built(s,'school'))post('Королевские школы',{gold:-s.techs.length*(hard?2:1)})
   post('Законы',{gold:(s.laws.includes('tariff')?12:0)-(s.laws.includes('assembly')?8:0)})

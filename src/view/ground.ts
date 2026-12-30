@@ -30,7 +30,8 @@ function bridge(c:Pen,y:number,w:number){
 function rail(c:Pen,from:Point,to:Point,part:number){
   const a=iso(from),b=iso(to)
   const dx=to.x-from.x,dy=to.y-from.y
-  const off=iso(point(-dy*.17,dx*.17))
+  const width=.17/Math.hypot(dx,dy)
+  const off=iso(point(-dy*width,dx*width))
   const n=(t:number,s:number)=>translate(between(a,b,t),off.x*s,off.y*s)
   if(part===0){
     stroke(c,a,b,'#291d19a6',28)
@@ -64,7 +65,7 @@ function railLinks(s:State){
         joints.push([a,b]);joined=true
       }
     }
-    if(!joined)joints.push([a,point(a.x+1,a.y)])
+    if(!joined)joints.push([point(a.x-.35,a.y),point(a.x+.35,a.y)])
   }
   return joints
 }

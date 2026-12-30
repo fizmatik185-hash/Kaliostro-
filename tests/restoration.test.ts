@@ -7,7 +7,7 @@ import {trials} from '../src/sim/politics'
 import {decode,encode} from '../src/sim/save'
 import {strength} from '../src/sim/war'
 import {suggest} from '../src/sim/world'
-import {Run} from './harness'
+import {peaceful,Run} from './harness'
 
 test('Each district offers exactly one permanent redevelopment. Old saves start with empty lots.',()=>{
   for(const project of projects){
@@ -107,4 +107,53 @@ test('All three verdicts cost evidence, end the cult and preclude further trials
     r.next()
     assert.equal(r.s.cult,0)
   }
+})
+
+test('Victory can be followed by conquest, civilian government, annexation and change of governor',()=>{
+ const r=peaceful('normal',42,true)
+ const north='north'
+ r.play({type:'continue'})
+ const invest={type:'govern',nation:north,policy:'charter'} as const
+ const post={type:'govern',nation:north,policy:'garrison'} as const
+ assert.equal(r.maybe(invest),false)
+ r.approach(north)
+ r.play({type:'diplomacy',nation:north,action:'declare'})
+ assert.equal(r.s.hero.scene,'capital')
+ const before=plan(r.s)
+ const battle={type:'battle',nation:north,tactic:'siege'} as const
+ r.play(battle)
+ r.play(invest)
+ const after=plan(r.s)
+ assert.equal(after.net.ore,before.net.ore+3)
+ assert.equal(after.net.coal,before.net.coal+2)
+ assert.equal(r.maybe(post),false)
+ r.next()
+ r.play(battle)
+ assert.equal(r.s.nations.north.status,'annexed')
+ for(let i=1;i<4;i++)r.next()
+ r.decide()
+ const defence=strength(r.s).frontier
+ r.play(post)
+ assert.equal(strength(r.s).frontier,defence+10)
+ assert.equal(plan(r.s).net.ore,before.net.ore)
+ assert.equal(r.maybe(invest),false)
+ r.approach(north)
+ assert.equal(r.s.hero.scene,'hall')
+ r.play({type:'diplomacy',action:'defect',nation:north})
+ assert.ok(r.s.nations.north.agent)
+})
+
+test('Losing an occupied province ends both its output and administration term',()=>{
+ const r=new Run()
+ r.s.nations.east.lands=1
+ r.s.nations.east.status='war'
+ r.s.nations.east.invasion=1
+ r.play({type:'govern',nation:'east',policy:'charter'})
+ assert.ok(plan(r.s).balances.some(row=>row.label==='Садовая община'))
+ r.s.army=0
+ r.next()
+ assert.equal(r.s.nations.east.lands,0)
+ assert.equal(r.s.choices['province:east'],undefined)
+ assert.equal(r.s.choices['governor:east'],undefined)
+ assert.ok(!plan(r.s).balances.some(row=>row.label==='Садовая община'))
 })

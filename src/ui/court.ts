@@ -52,7 +52,7 @@ export function conversation(s:State,id:Person,said:string){
    done?secondTask(s,id,said):
    card(head(story.name)+text(story.task)+questRoute(id),'commission')
  const listener=second?next.c.name:goal&&!said&&!story.hint?'Поручение':!started?'Просьба':report?'Решение за вами':done?'Личный разговор':'Встреча'
- const adviser=bonus(s,id)?ready(who.benefit):sub((abroad?'На вашей службе':'При доверии 50 после выполнения просьбы')+' · '+who.benefit)
+ const adviser=bonus(s,id)?ready(who.benefit):sub((abroad?'При переходе на службу':'При доверии 50 после выполнения просьбы')+' · '+who.benefit)
  return popup(
   '<div class="dialogue-stage"><div class="dialogue-profile">'+portrait(who.portrait)+'<div>'+kicker(who.role)+'<h2>'+who.name+'</h2>'+bond(s,id)+'</div></div></div>'+
   '<div class="pad stack dialogue-content">'+
@@ -60,8 +60,8 @@ export function conversation(s:State,id:Person,said:string){
     '<blockquote>'+esc(lineOfDialogue)+'</blockquote>'+
     (!started?sub(story.task):'')+task+
     (!s.used.includes('ask'+id)?act(s,{type:'visit',person:id},{glyph:'talk',details:'Бесплатно · отношения +7'}):'')+
-    (abroad&&!s.nations[id as Nation].agent&&s.nations[id as Nation].status!=='annexed'?
-      act(s,{type:'diplomacy',action:'defect',nation:id as Nation},{ask:true,glyph:'ally',details:'Расположение державы −22. Нужны 65 доверия и выполненная просьба.'}):'')+
+    (abroad&&!s.nations[id as Nation].agent?
+      act(s,{type:'diplomacy',action:'defect',nation:id as Nation},{ask:true,glyph:'ally',details:(s.nations[id as Nation].status==='annexed'?'':'Расположение державы −22. ')+'Нужны 65 доверия и выполненная просьба.'}):'')+
     adviser+
     row(act(s,{type:'gift',person:id},{glyph:'heart',label:'Подарок +14',reason:false}),nav('dismiss','Уйти','exit'))+
     '</div>',who.name,'dialogue')

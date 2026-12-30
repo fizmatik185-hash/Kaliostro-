@@ -336,3 +336,13 @@ html.large :is(.drawer,.modal-box) .prose,html.large blockquote{font-size:1.48re
 .before-after p{font-size:.9rem}
 @media(max-width:375px){.before-after .miniature{width:59px;height:59px}.before-after{gap:8px}}
 .dialogue-note{grid-column:1/-1;color:var(--green,#b4daab);line-height:1.36;overflow-wrap:anywhere}
+
+.border-lines{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.connection path{fill:none;stroke-linecap:round;stroke:#35251ae0;stroke-width:6}
+.connection path+path{stroke-width:3;stroke-dasharray:6 7;stroke:#ffdb82}
+.connection.ally path+path,.connection.trade path+path{stroke:#a9ffe4}
+.connection.trade path+path{stroke-dasharray:2 9}
+.connection.occupied path+path{stroke-dasharray:none}
+.connection.war path+path,.connection.loss path+path{stroke:#ff755b}
+.territory-stamp{position:absolute;top:-4px;left:calc(50% + 10px);color:#352012;background:#ffe69f;border:2px solid #543816;font:800 .76rem var(--sans);border-radius:20px;min-width:24px;padding:3px 2px}
+.territory-stamp.loss{color:#fff5e2;background:#7c1816;border-color:#f8ce9d}

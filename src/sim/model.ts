@@ -1,3 +1,4 @@
+import type { Administration } from './provinces'
 import type { Project } from '../content/works'
 
 export const goods = ['gold','food','wood','ore','coal','steel','rifles','cannons'] as const
@@ -107,6 +108,7 @@ export type Move =
   | {type:'cell';id:string}
   | {type:'trial';method:'mercy'|'justice'|'fire'}
   | {type:'diplomacy';nation:Nation;action:'treaty'|'gift'|'alliance'|'defect'|'declare'|'peace'|'rupture'}
+  | {type:'govern';nation:Nation;policy:Administration}
   | {type:'battle';nation:Nation;tactic:Tactic}
   | {type:'decision';option:number}
   | {type:'next'|'continue'|'guide'}

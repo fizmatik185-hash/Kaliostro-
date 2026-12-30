@@ -7,7 +7,8 @@ import { advance, outcome } from './campaign'
 import { adjust, clamp, deduct, goodsText, loyal, note, owns, spending } from './core'
 import { prices, railCost, salvage, upgradeCost } from './economy'
 import { canPass, edicts, pledgeInfo, trialBlock, trials } from './politics'
-import { fight, matchup } from './war'
+import { mandate, policies, provinceDelay } from './provinces'
+import { fight, matchup, recall } from './war'
 import { nations, type Cost, type Move, type Offer, type Person, type Result, type State } from './model'
 import { createBuilding, distance, key, perimeter, placement, railPath, sites, trackClear, whereabouts } from './world'
 
@@ -262,8 +263,8 @@ function command(s:State,m:Move):Command {
         use(t).status='ally';adjust(t,{authority:5,nation:id,favor:8})
         return name+' вступает в союз с Калиостро'
       })
-      if(a==='defect')return make('Предложить службу',person[id].benefit+' Расположение державы −22.',{gold:34,seals:1},block||n.agent&&'Уже служит вам.'||war&&'Сначала заключите мир.'||!closeTo(s,id)&&'Нужна личная встреча.'||s.quests[id]!=='done'&&'Выполните личную просьбу.'||s.relations[id]<65&&'Нужны отношения не ниже 65.'||spent(k),t=>{
-        use(t).agent=true;adjust(t,{nation:id,favor:-22,authority:3})
+      if(a==='defect')return make('Предложить службу',person[id].benefit+(block?'':' Расположение державы −22.'),{gold:34,seals:1},n.agent&&'Уже служит вам.'||war&&'Сначала заключите мир.'||!closeTo(s,id)&&'Нужна личная встреча.'||s.quests[id]!=='done'&&'Выполните личную просьбу.'||s.relations[id]<65&&'Нужны отношения не ниже 65.'||spent(k),t=>{
+        use(t).agent=true;adjust(t,{nation:id,favor:block?0:-22,authority:3})
         return person[id].name+' переходит на вашу службу. Ищите в тронном зале.'
       })
       if(a==='rupture')return make('Разорвать союз','Вы потеряете доверие соседей и 10 авторитета.',{seals:1},!ally&&'Нет союза.'||spent(k),t=>{
@@ -279,7 +280,20 @@ function command(s:State,m:Move):Command {
       return make('Объявить войну','Остановит торговлю. Поражение лишит земли и припасов. Знать +5, горожане −6.',{seals:1},block||war&&'Уже идёт война.'||ally&&'Сначала расторгните союз.'||n.truce>s.week&&'До конца перемирия '+(n.truce-s.week)+' нед.'||spent(k),t=>{
         const v=use(t);v.trade=false;v.favor=0;v.status='war';v.invasion=t.week+3
         adjust(t,{nobles:5,folk:-6})
-        return name+' · началась война. До ответного удара 3 недели.'
+        return name+' · началась война. До ответного удара 3 недели.'+recall(t,id)
+      })
+    }
+    case 'govern':{
+      const id=m.nation,choice=m.policy
+      const p=policies(id)[choice]
+      if(!p)return deny('Неизвестная форма управления.')
+      const waiting=provinceDelay(s,id)
+      const reason=s.nations[id].lands<=0?'Область не принадлежит короне.':mandate(s,id)===choice?'Порядок уже установлен.':waiting?'До смены управления · '+waiting+' нед.':''
+      return make(p.title,p.desc+' Пересмотр возможен через четыре недели. '+goodsText(p.effect),p.cost,reason,t=>{
+        t.choices['province:'+id]=choice
+        t.choices['governor:'+id]=String(t.week+4)
+        adjust(t,p.effect)
+        return country[id].land+' · '+p.title
       })
     }
     case 'battle':{
