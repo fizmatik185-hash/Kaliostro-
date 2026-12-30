@@ -72,8 +72,9 @@ export function notice(message:string,error=false){
  toast.className='toast'+(error?' error':'')
  toast.innerHTML=icon(error?'alert':'check')+'<span>'+esc(message)+'</span>'
  const box=document.querySelector('#notices')!
+ if(!error)box.querySelectorAll('.toast:not(.error)').forEach(node=>node.remove())
  if(box.childElementCount>=2)box.firstChild?.remove()
  box.appendChild(toast)
- setTimeout(()=>toast.remove(),Math.min(6200,2000+message.length*28))
+ setTimeout(()=>toast.remove(),Math.min(5500,(error?3100:1400)+message.length*30))
 }
 export const loading=()=>'<div class="loading-state">'+stamp('crown')+'<span>Открываем летопись…</span></div>'

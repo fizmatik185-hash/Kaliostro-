@@ -14,7 +14,10 @@
     "preview": "vite preview --port 4173",
     "test:browser": "node tests/browser.mjs",
     "balance": "tsx tests/balance.ts",
-    "terrain": "tsx scripts/ground.ts"
+    "terrain": "tsx scripts/ground.ts",
+    "test:layout": "node tests/layout.mjs",
+    "profile": "node tests/performance.mjs",
+    "verify": "npm test && npm run build && npm run test:layout && npm run test:browser"
   },
   "devDependencies": {
     "@types/node": "^24.19.5",

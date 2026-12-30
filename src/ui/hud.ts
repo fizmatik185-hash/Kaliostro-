@@ -72,7 +72,7 @@ export function hud(s:State,p:Plan,tool:Tool|null,folded:boolean){
  const seasonLabel=seasonNames[q]+', '+week+' неделя, год '+year
  const atHome=scene==='capital'
  const where=atHome?'Калиостро':place[scene]
- return '<div class="hud'+(tool?' is-building':'')+'">'+
+ return '<div class="hud '+(outdoor(scene)?'quarter-'+q:'interior')+(tool?' is-building':'')+'">'+
  '<div class="hud-top">'+button('kingdom',portrait(s.hero.sex==='king'?0:1)+'<span class="royal-stats"><b>'+esc(s.hero.name)+'</b><span>'+icon('crown')+s.authority+'<i class="short-rule"></i>'+seals(s)+'</span></span>','royal-hud hud-box','Королевство · авторитет '+s.authority+' · печатей '+s.seals)+
  '<div class="hud-wealth hud-box">'+(['gold','food','wood','steel','coal','ore','rifles','cannons'] as Good[]).map(g=>monetary(s,p,g)).join('')+ib('treasury','expand','Все ресурсы')+'</div>'+
  '<div class="hud-time">'+button('calendar','<span class="season-symbol s'+q+'">'+icon(seasonIcons[q])+'</span><span><b>'+seasonNames[q]+' · '+year+'</b><small>Неделя '+week+' из 4</small></span>','calendar hud-box',seasonLabel)+ib('pause','menu','Меню','orb')+'</div></div>'+

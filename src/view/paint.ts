@@ -5,6 +5,7 @@ import { preferences as prefs } from '../settings'
 import type { Textures } from './assets'
 import { canvas2d,glow,iso,mapPoint,oval,poly,splash,stroke,tau,tile,translate,within,type Camera,type Pen } from './geometry'
 import { Roads } from './ground'
+import { Backdrop } from './backdrop'
 import { cart,citizen,facility,inhabitants,scenery,shipments,type Figure } from './scenery'
 import { sprites } from './sprites'
 
@@ -106,7 +107,8 @@ function nameplate(c:Pen,p:Point,title:string,selected:boolean,width:number):Reg
   const w=Math.ceil(c.measureText(title).width)+23,h=prefs.large?32:27
   const l=Math.max(4,Math.min(width-w-4,Math.round(p.x-w/2))),b=Math.round(p.y)
   c.beginPath()
-  c.roundRect(l,b-h,w,h,5)
+  if(c.roundRect)c.roundRect(l,b-h,w,h,5)
+  else c.rect(l,b-h,w,h)
   c.fillStyle=selected?'#362517f7':'#0a191df0';c.fill()
   c.strokeStyle=selected?'#ffdb85':'#dcb571be';c.lineWidth=1.25;c.stroke()
   c.fillStyle=selected?'#ffe3a4':'#fff2d4'
@@ -162,11 +164,11 @@ export class Painter {
   private scenery:ReturnType<typeof scenery>
   private carts:ReturnType<typeof shipments>
   private hitZones:Region[]=[]
-  private vignette?:CanvasGradient
-  private vignetteSize=''
+  private backdrop=new Backdrop()
   constructor(private s:State,private t:Textures,forecast:Plan){
     this.roads=new Roads(s)
     this.scenery=scenery(s,forecast)
+    this.scenery.figures.sort((a,b)=>a.depth-b.depth)
     this.carts=shipments(s,forecast)
   }
   hit(p:Point){
@@ -191,12 +193,24 @@ export class Painter {
     const view={x:cam.x-w/2/zoom,y:cam.y-h/2/zoom,w:w/zoom,h:h/zoom}
     const screen=(p:Point)=>point((p.x-view.x)*zoom,(p.y-view.y)*zoom)
     const visible=(o:Figure)=>o.at.x+o.size*.7>view.x&&o.at.x-o.size*.7<view.x+view.w&&o.at.y+o.size*.25>view.y&&o.at.y-o.height*1.4<view.y+view.h
-    c.setTransform(d*zoom,0,0,d*zoom,-view.x*d*zoom,-view.y*d*zoom)
-    c.imageSmoothingEnabled=true
-    c.imageSmoothingQuality=low?'low':'medium'
+    const transform=(dst:Pen,scale:number,v:Area)=>{
+      dst.setTransform(scale,0,0,scale,-v.x*scale,-v.y*scale)
+      dst.imageSmoothingEnabled=true
+      dst.imageSmoothingQuality=prefs.quality==='high'?'medium':'low'
+    }
+    const scale=d*zoom
+    const actors=inhabitants(s,time,f.hero,!!f.path.length,f.odom)
+    // Fade only the props that actually hide a main character.
+    const faded=new Set<Figure>()
+    if(!inside)for(const o of this.scenery.figures){
+      if(o.height<56)continue
+      if(actors.some(a=>a.at.y<=o.depth+3&&a.at.y>=o.at.y-o.height*.9&&Math.abs(a.at.x-o.at.x)<o.size*.38+12&&a.at.y-44<o.at.y-10))faded.add(o)
+    }
+    const opacity=(o:Figure)=>tool&&o.kind==='sprite'&&!o.target?.44:faded.has(o)?.37:1
+    const drawGround=(c:Pen,whole:Area,bake:boolean,view:Area=whole)=>{
+    transform(c,scale,whole)
     c.fillStyle=inside?'#142022':'#245b68'
     c.fillRect(view.x-1,view.y-1,view.w+2,view.h+2)
-    this.hitZones=[]
     if(inside){
       const glow=c.createRadialGradient(0,240,80,0,240,920)
       glow.addColorStop(0,'#856344');glow.addColorStop(.71,'#263032');glow.addColorStop(1,'#10191c')
@@ -205,11 +219,10 @@ export class Painter {
       else c.drawImage(t.ground,-936,-304,1872,1095)
     }else{
       c.drawImage(t.ground,-(n+4)*56,-140,(n+4)*112,(n+4)*56)
-      if(!low&&prefs.motion)sea(c,time,n,view,scene==='capital')
       this.roads.paint(c,view,q)
     }
     if(tool){
-      const m=mapPoint(cam)
+      const m=mapPoint(center(view))
       const range=Math.min(44,Math.ceil((view.w/2+view.h)/112)+2)
       for(let y=Math.max(0,Math.floor(m.y)-range);y<=Math.min(43,m.y+range);y++){
         for(let x=Math.max(0,Math.floor(m.x)-range);x<=Math.min(43,m.x+range);x++){
@@ -220,6 +233,26 @@ export class Painter {
         }
       }
     }
+    for(const o of this.scenery.figures){
+      const {at:p,shadow:r,size}=o
+      if(!r||p.x+r*1.5<view.x||p.x-r>view.x+view.w||p.y+r<view.y||p.y-size*.68>view.y+view.h)continue
+      const base=translate(p,0,-size*.16)
+      if(!low)splash(c,shade,translate(base,size*.16,-size*.08),r*1.16,r*.62)
+      splash(c,shade,base,r,r*.46)
+    }
+    if(bake)for(const o of this.scenery.figures){
+      if(o.kind!=='sprite')continue
+      const {at,size,height}=o
+      if(at.x+size/2<view.x||at.x-size/2>view.x+view.w||at.y<view.y||at.y-height>view.y+view.h)continue
+      c.globalAlpha=opacity(o)
+      paintSprite(c,t,o)
+    }
+    c.globalAlpha=1
+    }
+    this.hitZones=[]
+    const baked=this.backdrop.render(c,view,scale,[low,!!tool,prefs.quality].join('-'),faded,drawGround)
+    transform(c,scale,view)
+    if(!low&&prefs.motion&&!inside)sea(c,time,n,view,scene==='capital')
     if(f.path.length){
       for(const p of f.path){
         const a=iso(p)
@@ -230,7 +263,6 @@ export class Painter {
     }else if(f.mouse&&!hot&&!tool&&bounded(scene,f.mouse.x,f.mouse.y))tile(c,iso(f.mouse),'#ffe6b4bd','#fcf2b732',45)
 
     const figures=this.scenery.figures.filter(visible)
-    const actors=inhabitants(s,time,f.hero,!!f.path.length,f.odom)
     const player=actors[actors.length-1].at
     for(const o of actors)if(visible(o))figures.push(o)
     for(const walker of this.scenery.walkers){
@@ -245,27 +277,36 @@ export class Painter {
     figures.sort((a,b)=>a.depth-b.depth)
     for(const o of figures){
       const {at:p,shadow:r,size:w,kind:k}=o
-      if(r){
-        const base=k==='sprite'?translate(p,0,-w*.16):p
-        if(k==='sprite'&&!low)splash(c,shade,translate(base,w*.16,-w*.08),r*1.16,r*.62)
-        splash(c,shade,base,r,r*.46)
-      }
+      if(r&&k!=='sprite')splash(c,shade,p,r,r*.46)
       if(o.target&&(hot===o.target||f.focus===o.target)&&k!=='spot')splash(c,hover,p,w*.64,w*.26)
     }
     ring(c,player,time,!!f.path.length)
     const tags:Region[]=[]
+    const moving:Area[]=[]
     for(const o of figures){
       const {kind,at,size,height,art,target}=o
       const p=screen(at),sw=size*zoom,sh=height*zoom
-      const selected=!!target&&(hot===target||f.focus===target)
       const actor=kind==='court'||kind==='hero'
       if(kind==='spot'){
         this.hitZones.push({x:p.x-56*zoom,y:p.y-68*zoom,w:112*zoom,h:116*zoom,target})
       }else if(kind==='sprite'||kind==='cart'){
-        const occludes=height>56&&actors.some(a=>a.at.y<=o.depth+3&&a.at.y>=at.y-height*.9&&Math.abs(a.at.x-at.x)<size*.38+12&&a.at.y-44<at.y-10)
-        if(occludes)c.globalAlpha=selected?.77:.38
-        if(tool&&kind==='sprite'&&!target)c.globalAlpha=.44
-        paintSprite(c,t,o)
+        if(kind==='cart'){
+          paintSprite(c,t,o)
+          moving.push({x:at.x-size/2,y:at.y-height,w:size,h:height})
+        }else if(!baked){
+          c.globalAlpha=opacity(o)
+          paintSprite(c,t,o)
+        }else if(opacity(o)===1){
+          // The scenery is already in the backdrop. Restore just the parts in front of a moving figure.
+          let clipped=false
+          for(const a of moving){
+            if(a.x>at.x+size*.5||a.x+a.w<at.x-size*.5||a.y>at.y||a.y+a.h<at.y-height)continue
+            if(!clipped){c.save();c.beginPath();clipped=true}
+            c.rect(a.x,a.y,a.w,a.h)
+          }
+          if(clipped){c.clip();paintSprite(c,t,o);c.restore()}
+        }
+        c.globalAlpha=opacity(o)
         if(kind==='cart'&&o.tag!=='coal'){
           const color=o.tag==='steel'?'#bdd2df':'#d47832'
           for(let i=0;i<5;i++)oval(c,translate(at,Math.sin(i*2)*8,-height*.7+Math.cos(i*2)*3),4,2.9,color)
@@ -275,6 +316,7 @@ export class Painter {
         if(target)this.hitZones.push({x:p.x-sw/2,y:p.y-sh,w:sw,h:sh,mask:art,target})
       }else{
         paintActor(c,t,o)
+        moving.push({x:at.x-size*.5,y:at.y-height*.9,w:size,h:height})
         if(actor){
           const r=Math.max(19,sw*.266)
           tags.push({x:p.x-r,y:p.y-sh*.86,w:r*2,h:sh*.86+9,target})
@@ -295,16 +337,6 @@ export class Painter {
     }
     c.setTransform(d,0,0,d,0,0)
     if(!low&&prefs.motion)weather(c,time,w,h,q,inside)
-    if(this.vignetteSize!==w+'x'+h){
-      this.vignetteSize=w+'x'+h
-      this.vignette=c.createRadialGradient(w*.5,h*.5,Math.min(w,h)*.24,w*.5,h*.5,Math.hypot(w,h)*.55)
-      this.vignette.addColorStop(0,'#07120e00');this.vignette.addColorStop(.58,'#0f1a1e0c');this.vignette.addColorStop(1,'#08151cd0')
-    }
-    c.fillStyle=this.vignette!
-    c.fillRect(0,0,w,h)
-    if(!inside&&q!==0){
-      c.fillStyle=['transparent','#ffb5360b','#dc611417','#8ddfff18'][q];c.fillRect(0,0,w,h)
-    }
     const plates:Region[]=[]
     for(const o of figures){
       const {at,tag,title,target,kind}=o
@@ -317,13 +349,18 @@ export class Painter {
       const p=screen(translate(at,0,-height))
       const bob=Math.sin(time*2+at.x)*2
       if(kind==='hero')heroCrest(c,translate(p,0,-9+bob))
-      else if(tag&&(zoom>.38||kind==='court'||kind==='spot'||selected)){
+      else if(tag&&!tool&&(zoom>.38||kind==='court'||kind==='spot'||selected)){
         const k=translate(p,0,-14+bob)
         mark(c,k,tag,selected)
         tags.push({x:k.x-17,y:k.y-17,w:34,h:34,target})
       }
-      if(named){
-        const k=translate(p,0,tag||kind==='hero'?-31:-6)
+      if(named&&(!tool||tag==='coal'||tag==='ore')){
+        const doorBelow=['site:exit','site:downstairs'].includes(target)
+        const k=translate(p,0,doorBelow?38:tag||kind==='hero'?-31:-6)
+        const heroAt=screen(player)
+        if(kind!=='hero'&&kind!=='court'&&Math.abs(heroAt.x-k.x)<112&&k.y>heroAt.y-111*zoom&&k.y<heroAt.y+33){
+          k.y=doorBelow?heroAt.y+45:heroAt.y-110*zoom-16
+        }
         if(selected&&k.y<90)k.y=Math.min(h-75,Math.max(106,screen(at).y-10))
         const size=nameplate(c,k,title,selected,w)
         plates.push({...size,target})

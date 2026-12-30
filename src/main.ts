@@ -95,6 +95,7 @@ function content(html:string,preserve=false){
  }
 }
 function dialog(html:string){
+ if(html)el('notices').querySelectorAll('.toast:not(.error)').forEach(node=>node.remove())
  overlay=html;modal.innerHTML=html
  lock()
  if(html)focusFirst(modal)
@@ -102,6 +103,7 @@ function dialog(html:string){
 }
 function show(next='',said='',preserve=false){
  if(overlay)dialog('')
+ if(page!==next)el('notices').querySelectorAll('.toast:not(.error)').forEach(node=>node.remove())
  if(!next&&ended())next='end'
  if(!page&&next)lastFocus=document.activeElement as HTMLElement
  previousPage=page
@@ -258,6 +260,7 @@ async function move(m:Move){
  const result=execute(before,m)
  if(!result.ok){notice(result.reason,true);return}
  if(!await bind(result.state))return
+ el('notices').querySelectorAll('.toast:not(.error)').forEach(node=>node.remove())
  if(overlay)dialog('')
  const s=result.state
  save()

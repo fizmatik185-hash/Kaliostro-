@@ -202,7 +202,7 @@ export class MapView {
   }
   remove(){
     cancelAnimationFrame(this.raf);this.raf=0
-    this.s=undefined;this.painter=undefined;this.tool=null
+    this.s=undefined;this.painter=undefined;this.tool=null;delete this.surface.dataset.tool
     this.drawn=0;this.cancel();this.clearInput();this.focus=''
   }
   setTool(tool:Tool|null){
@@ -314,7 +314,7 @@ export class MapView {
     const low=prefs.quality==='low'||prefs.quality==='auto'&&this.adaptive
     const moving=this.keys.size||this.path.length||distance(this.aim,this.cam)>.25||Math.abs(this.aim.z-this.cam.z)>.002
     const elapsed=stamp-this.drawn
-    const fps=this.blocked?8:moving?low?30:60:low?16:28
+    const fps=this.blocked?8:moving?low?30:60:low?20:30
     if(!this.dirty&&elapsed<1000/fps-.7){this.schedule();return}
     const dt=this.drawn?clamp(elapsed/1000,0,.075):0
     this.drawn=stamp;this.dirty=false
@@ -342,7 +342,7 @@ export class MapView {
     })
     if(moving||this.dragging||this.dirty)this.hooks.center?.(mapPoint(this.cam))
     this.lastCost=.87*this.lastCost+.13*(performance.now()-start)
-    if(this.lastCost>27&&prefs.quality==='auto'&&!this.adaptive&&++this.costlyFrames>18){
+    if(this.lastCost>27&&prefs.quality==='auto'&&!this.adaptive&&++this.costlyFrames>30){
       this.adaptive=true;this.resize()
     }
     if(this.dirty||moving||!this.blocked&&prefs.motion)this.schedule()

@@ -255,3 +255,20 @@ html.static *,html.static *:before,html.static *:after{animation:none!important;
  .preamble{font-size:.88rem}
  .toggle-label{min-height:32px}
 }
+@media(max-height:510px) and (orientation:landscape){
+ .title-foot{left:auto;right:var(--safe-r);bottom:var(--safe-b);gap:13px}
+ .title-foot .quiet{padding:0 11px;border-radius:4px;background:#0c1a1eca;color:#f6dda4}
+ .title-foot>span{font-size:.7rem}
+ .title-main{left:25%;top:49%}
+}
+@media(max-height:539px) and (orientation:portrait){
+ .title-main{bottom:calc(var(--safe-b) + 10%)}
+ .create-inner{padding-block:11px;gap:6px}
+ .create-head span{display:none}
+ .preamble{font-size:.9rem}
+ .royal{height:105px;min-height:94px}
+ .name-box{padding:7px 13px}
+ .choose-difficulty button{height:39px}
+ .choose-difficulty+.tiny{margin:0}
+ .royal>span{padding:18px 0 4px}
+}
