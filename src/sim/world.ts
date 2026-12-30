@@ -34,8 +34,8 @@ export const arrivals:Record<Scene,Point>={
   capital:point(17,20),hall:point(11,6),archive:point(9,5),north:point(14,15),east:point(14,15),coast:point(14,15),
 }
 export const locations:Record<Person,MapPoint>={
-  lida:p('capital',19,20),general:p('capital',24,23),countess:p('hall',5,8),smith:p('capital',33,17),
-  baker:p('capital',16,23),scribe:p('archive',5,5),ranger:p('capital',10,19),
+  lida:p('capital',19,21),general:p('capital',25,22),countess:p('hall',5,8),smith:p('capital',33,17),
+  baker:p('capital',17,22),scribe:p('archive',5,5),ranger:p('capital',10,19),
   north:p('north',11,13),east:p('east',11,13),coast:p('coast',11,13),
 }
 export function whereabouts(s:State,id:Person):MapPoint {
@@ -56,7 +56,7 @@ const homes=[
 ] as const
 export const capitalSites:Site[]=[
   site('palace','palace','Королевский дворец',14,13,6,6,point(16,19)),
-  site('fountain','fountain','Фонтан Солнца',20,21,2),
+  site('fountain','fountain','Фонтан Солнца',21,21,2),
   site('market','market','Рынок',15,24,3,2),
   site('council','council','Ратуша',21,16,3),
   site('barracks','barracks','Казармы',23,24,3,2),
