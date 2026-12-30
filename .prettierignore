@@ -1,0 +1,7 @@
+node_modules
+dist
+public
+reports
+tests/fixtures
+src/view/sprites.ts
+src/view/projects.ts

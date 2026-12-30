@@ -4,33 +4,60 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
     <meta name="theme-color" content="#101d22" />
-    <meta name="description" content="Калиостро — изометрическая стратегия о короне, людях и первой промышленной революции. Восстановите страну и раскройте тайну Братства Золы." />
+    <meta
+      name="description"
+      content="Калиостро — изометрическая стратегия о короне, людях и первой промышленной революции. Восстановите страну и раскройте тайну Братства Золы."
+    />
     <meta property="og:type" content="website" />
     <meta property="og:locale" content="ru_RU" />
     <meta property="og:title" content="Калиостро" />
-    <meta property="og:description" content="Возродите королевство. Запустите домны, заручитесь поддержкой совета и раскройте тайну Братства Золы." />
+    <meta
+      property="og:description"
+      content="Возродите королевство. Запустите домны, заручитесь поддержкой совета и раскройте тайну Братства Золы."
+    />
     <meta property="og:url" content="https://fizmatik185-hash.github.io/Kaliostro-/" />
     <meta property="og:image" content="https://fizmatik185-hash.github.io/Kaliostro-/art/dawn.webp" />
     <meta property="og:image:width" content="1672" />
     <meta property="og:image:height" content="941" />
     <meta property="og:image:alt" content="Монарх смотрит на долину Калиостро с балкона дворца" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-title" content="Калиостро"/>
+    <meta name="apple-mobile-web-app-title" content="Калиостро" />
     <title>Калиостро</title>
-    <link rel="icon" href="./sun.svg" type="image/svg+xml"/>
-    <link rel="apple-touch-icon" href="./apple-touch-icon.png"/>
-    <link rel="manifest" href="./manifest.webmanifest"/>
-    <link rel="preload" href="./art/dawn.webp" as="image" fetchpriority="high"/>
+    <link rel="icon" href="./sun.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="preload" href="./art/dawn.webp" as="image" fetchpriority="high" />
     <style>
-      *{box-sizing:border-box}
-      html,body{margin:0;background:#0e191e;color:#f5e5c3;height:100%}
-      #boot{height:100%;display:grid;place-items:center;font:1.8rem Georgia,serif;letter-spacing:.12em}
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        background: #0e191e;
+        color: #f5e5c3;
+        height: 100%;
+      }
+      #boot {
+        height: 100%;
+        display: grid;
+        place-items: center;
+        font:
+          1.8rem Georgia,
+          serif;
+        letter-spacing: 0.12em;
+      }
     </style>
   </head>
   <body>
     <div id="boot">Калиостро<noscript>Для игры включите JavaScript.</noscript></div>
     <main id="stage" hidden>
-      <canvas id="game" tabindex="0" role="application" aria-label="Изометрическая карта. Нажмите на землю или используйте клавиши со стрелками, чтобы идти."></canvas>
+      <canvas
+        id="game"
+        tabindex="0"
+        role="application"
+        aria-label="Изометрическая карта. Нажмите на землю или используйте клавиши со стрелками, чтобы идти."
+      ></canvas>
       <div id="front"></div>
       <div id="panel"></div>
       <div id="modal"></div>

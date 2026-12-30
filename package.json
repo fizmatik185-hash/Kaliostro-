@@ -20,7 +20,9 @@
     "verify": "npm run build && npm test && npm run balance && npm run test:layout && npm run test:touch && npm run test:offline && npm run test:campaign && npm run test:browser",
     "test:campaign": "tsx tests/campaign.mjs",
     "test:offline": "node tests/offline.mjs",
-    "test:touch": "node tests/touch.mjs"
+    "test:touch": "node tests/touch.mjs",
+    "format": "prettier --write src tests scripts vite.config.ts index.html",
+    "check:format": "prettier --check src tests scripts vite.config.ts index.html"
   },
   "devDependencies": {
     "@types/node": "^24.19.5",
