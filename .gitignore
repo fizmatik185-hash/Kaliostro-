@@ -1,0 +1,8 @@
+node_modules/
+dist/
+reports/
+art-work/
+*.log
+*.local
+.env*
+.DS_Store
