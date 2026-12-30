@@ -1,4 +1,5 @@
 import { person,place } from '../content/catalog'
+import { personal,requiredTrust } from '../content/confidants'
 import { leads,stories } from '../content/stories'
 import { bonus,relationName } from '../sim/actions'
 import { objectives } from '../sim/campaign'
@@ -20,25 +21,37 @@ export function circle(s:State){
  const member=(id:Person)=>{
    const f=person[id],location=whereabouts(s,id).scene
    const done=s.quests[id]==='done'
+   const next=done?personal(s,id):undefined
+   const petition=next?.unlocked&&!next.resolved?tag(next.ready?'Ждёт ответа':next.accepted?'В работе':'Новое дело'):''
    return button('talk:'+id,portrait(f.portrait)+'<span><strong>'+f.name+'</strong><small>'+f.role+' · '+place[location]+'</small>'+bond(s,id)+
-    (!done?tag(!s.quests[id]?'Есть просьба':stories[id].ready(s)?'Ждёт ответа':'В работе'):(bonus(s,id)?ready('Союзник'):''))+'</span>'+icon('next'),'pick-row court-row')
+    (!done?tag(!s.quests[id]?'Есть просьба':stories[id].ready(s)?'Ждёт ответа':'В работе'):petition||(bonus(s,id)?ready('Союзник'):''))+'</span>'+icon('next'),'pick-row court-row')
  }
- return drawer('people',tip('Выберите человека, чтобы подойти и поговорить. Один разговор в неделю даёт +7 к отношениям. Завершите просьбу и заслужите 50 доверия для поддержки двора.','talk')+
+ return drawer('people',tip('Выберите человека, чтобы подойти и поговорить. Один разговор в неделю даёт +7 к отношениям. Завершите просьбу и заслужите 50 доверия для поддержки двора. При доверии 70 откроется второе дело.','talk')+
   (here.length?head(place[scene])+here.map(member).join(''):'')+
   head('В других местах')+others.map(member).join('')+link('story','Список личных дел','scroll'))
+}
+function secondTask(s:State,id:Person,said:string){
+ const {c,accepted,resolved,unlocked,reply,perk,ready:canAnswer,introduction}=personal(s,id)
+ if(resolved)return ready(c.name+' · '+reply!.label)+(perk?sub(perk,'gold'):'')
+ if(!unlocked)return ready('Дело завершено · '+stories[id].name)+sub(s.relations[id]<requiredTrust?'Ещё одна просьба откроется при доверии '+requiredTrust+'.':'Вернитесь на следующей неделе. У собеседника появится новая просьба.')
+ const headText=said?text(esc(introduction),'prose'):''
+ if(!accepted)return headText+sub(c.task)+act(s,{type:'hear',person:id},{glyph:'scroll',cls:'main'})
+ if(canAnswer)return headText+c.choices.map((answer,i)=>act(s,{type:'resolve',person:id,option:i},{details:effectText({...answer.effect,person:id})+(i===0?sub(c.perk,'gold'):''),glyph:'talk',cls:'choice'})).join('')
+ return headText+card(text(c.task)+link(c.route,'Перейти к делу'),'commission')
 }
 export function conversation(s:State,id:Person,said:string){
  const who=person[id],story=stories[id]
  const done=s.quests[id]==='done',started=!!s.quests[id],report=started&&!done&&story.ready(s)
  const abroad=nations.includes(id as Nation)
- const lineOfDialogue=said||(!started?story.intro:done?story.bond:report?story.report:story.hint||story.intro)
+ const next=personal(s,id),second=next.unlocked&&!next.resolved
+ const lineOfDialogue=said||(!started?story.intro:done?(second?next.introduction:next.reply?.response||story.bond):report?story.report:story.hint||story.intro)
  const goal=started&&!done&&!report
  const task=!started?
    act(s,{type:'quest',person:id},{glyph:'scroll',cls:'main'}):
    report?story.replies.map((a,i)=>act(s,{type:'finish',person:id,option:i},{details:effectText({...a.effect,person:id}),glyph:'talk',cls:'choice'})).join(''):
-   done?ready('Дело завершено · '+story.name):
+   done?secondTask(s,id,said):
    card(head(story.name)+text(story.task)+questRoute(id),'commission')
- const listener=goal&&!said&&!story.hint?'Поручение':!started?'Просьба':report?'Решение за вами':done?'Личный разговор':'Встреча'
+ const listener=second?next.c.name:goal&&!said&&!story.hint?'Поручение':!started?'Просьба':report?'Решение за вами':done?'Личный разговор':'Встреча'
  const adviser=bonus(s,id)?ready(who.benefit):sub((abroad?'На вашей службе':'При доверии 50 после выполнения просьбы')+' · '+who.benefit)
  return popup(
   '<div class="dialogue-stage"><div class="dialogue-profile">'+portrait(who.portrait)+'<div>'+kicker(who.role)+'<h2>'+who.name+'</h2>'+bond(s,id)+'</div></div></div>'+
@@ -58,6 +71,7 @@ export function investigation(s:State,a:Site){
  return popup('<div class="pad stack"><div class="subject">'+(a.art?picture(a.art):icon('hidden'))+'<div>'+kicker(place[s.hero.scene])+'<h2>'+a.name+'</h2></div></div>'+
   (seen?text(esc(f.story),'prose')+effectText(f.effect)+ready('Осмотрено'):
   text(descriptionFor[a.id]||'Обыщите это место. Здесь могут остаться следы Братства.','prose')+act(s,{type:'search',id:a.id},{glyph:'search',cls:'main'}))+
+  (a.id==='ruins'&&seen?link('works:ruins','Решить судьбу монастыря','town'):'')+
   row(nav('cult','Братство','fire'),nav('dismiss','Вернуться','left'))+'</div>',a.name,'small-modal')
 }
 const descriptionFor:Record<string,string>={
@@ -88,15 +102,28 @@ export function journal(s:State,page:string){
  }else if(page==='story'){
    const pending=people.filter(k=>s.quests[k]==='active')
    const done=people.filter(k=>s.quests[k]==='done')
-   body=promise(s)+head('Личные просьбы',tag('В работе · '+pending.length))+
-    (!pending.length?tip('Новые собеседники отмечены знаком «!». Выберите человека в списке двора.','talk'):'')+
+   const extra=done.filter(k=>personal(s,k).unlocked&&!personal(s,k).resolved)
+   const active=pending.length+extra.filter(k=>personal(s,k).accepted).length
+   body=promise(s)+head('Личные просьбы',tag('В работе · '+active))+
+    (!pending.length&&!extra.length?tip('Новые собеседники отмечены знаком «!». Выберите человека в списке двора.','talk'):'')+
     pending.map(k=>{
      const story=stories[k],r=story.ready(s)
      return card(kicker(person[k].name)+head(story.name)+text(story.task)+
       (story.hint?sub(story.hint):'')+(!r?questRoute(k):ready('Можно дать ответ'))+
       nav('talk:'+k,'Встретиться · '+person[k].name,'talk',r?'main':''))
+    }).join('')+
+    extra.map(k=>{
+      const p=personal(s,k)
+      return card(kicker(person[k].name+' · '+(p.accepted?'Личное дело':'Новое дело'))+head(p.c.name)+text(p.c.task)+
+       (p.ready?ready('Можно дать ответ'):p.accepted?link(p.c.route,'Перейти к делу'):'')+
+       nav('talk:'+k,'Встретиться · '+person[k].name,'talk',!p.accepted||p.ready?'main':''))
     }).join('')+nav('people','Окружение','people')+
-    (done.length?head('Завершённые дела')+done.map(k=>card(kicker(person[k].name)+head(stories[k].name)+sub(stories[k].replies[Number(s.choices[k])]?.label||'Завершено'))).join(''):'')
+    (done.length?head('Завершённые дела')+done.map(k=>{
+     const p=personal(s,k)
+     return card(kicker(person[k].name)+head(stories[k].name)+sub(stories[k].replies[Number(s.choices[k])]?.label||'Завершено')+
+       (p.resolved?head(p.c.name)+sub(p.reply!.label)+(p.perk?ready(p.perk):''):
+        !p.unlocked?link('talk:'+k,s.relations[k]<requiredTrust?'Нужно доверие · '+s.relations[k]+' / '+requiredTrust:'Новая встреча через неделю','talk'):''))
+    }).join(''):'')
  }else{
    body=head('Хроника правления')+(s.report?link('report','Итоги прошлой недели','news'):'')+
     '<div class="timeline">'+s.journal.map((m,i)=>(!i||m.week!==s.journal[i-1].week?kicker(dateOf(m.week)):'')+'<p>'+esc(m.text)+'</p>').join('')+'</div>'

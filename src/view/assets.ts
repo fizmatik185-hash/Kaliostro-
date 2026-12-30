@@ -25,7 +25,7 @@ export async function images(s:State){
   // Only the active terrain needs to stay decoded. Reuse character atlases.
   for(const k of requests.keys())if((k.includes('/land/')||k.endsWith('hall.webp')||k.endsWith('archive.webp'))&&k!==url)requests.delete(k)
   requests.delete(artUrl(s.hero.sex==='queen'?'king':'queen'))
-  const [ground,sprites,palace,hero,court,crowd]=await Promise.all([load(url),...['sprites','palace',s.hero.sex,'court','people'].map(id=>load(artUrl(id)))])
-  return {ground,sprites,palace,hero,court,crowd}
+  const [ground,sprites,palace,hero,court,crowd,works]=await Promise.all([load(url),...['sprites','palace',s.hero.sex,'court','people','works'].map(id=>load(artUrl(id)))])
+  return {ground,sprites,palace,hero,court,crowd,works}
 }
 export type Textures=Awaited<ReturnType<typeof images>>

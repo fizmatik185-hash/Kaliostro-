@@ -1,3 +1,4 @@
+import { built } from '../content/works'
 import { resource, seasonNames, person, faction } from '../content/catalog'
 import { factions, goods, nations, people, type Cargo, type Cost, type Difficulty, type Effect, type Foreign, type Nation, type Season, type Sex, type State, type Stock } from './model'
 import { country } from '../content/catalog'
@@ -9,7 +10,7 @@ export const recordOf=<K extends string,V>(keys:readonly K[],create:(id:K)=>V)=>
 export const emptyStock=():Stock=>recordOf(goods,()=>0)
 export const season=(s:Pick<State,'week'>)=>(Math.floor(s.week/4)%4) as Season
 export const dateOf=(week:number)=>seasonNames[season({week})]+' · '+(week%4+1)+' нед. · '+(1+Math.floor(week/16))+' г.'
-export const maxSeals=(s:State)=>(s.difficulty==='story'?4:3)+Number(s.laws.includes('assembly'))
+export const maxSeals=(s:State)=>(s.difficulty==='story'?4:3)+Number(s.laws.includes('assembly'))+Number(built(s,'school'))
 export const safeName=(n:string)=>Array.from(n.trim().replace(/[<>&"'\x00-\x1F\x7F]/g,'').replace(/\s+/g,' ')).slice(0,22).join('')
 export const owns=(s:State,k:Nation)=>['ally','annexed'].includes(s.nations[k].status)
 export const allies=(s:State)=>nations.filter(n=>owns(s,n))

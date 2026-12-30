@@ -1,8 +1,9 @@
 import type { Nation,Person,Plan,State } from '../sim/model'
 import { sites } from '../sim/world'
+import { type BlockId } from '../content/works'
 import { leads } from '../content/stories'
 import { circle,conversation,district,investigation,journal,neighborhood } from './court'
-import { calendar,construction,facilityPage,market,network,production,taxes,treasury } from './economy'
+import { calendar,construction,facilityPage,market,network,production,taxes,treasury,works } from './economy'
 import { army,battle,nationPage,world } from './foreign'
 import { council,cult,kingdom,legislature,orders,school } from './government'
 import { moreMenu } from './hud'
@@ -34,6 +35,7 @@ export function windowContent(page:string,reply:string,s?:State,p?:Plan){
   case 'calendar':return calendar(s,p)
   case 'build':return construction(s)
   case 'production':return production(s,p)
+  case 'works':return works(s,arg as BlockId|undefined)
   case 'network':return network(s,p)
   case 'facility':return facilityPage(s,p,Number(arg))
   case 'world':return world(s)

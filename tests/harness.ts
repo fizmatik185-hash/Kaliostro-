@@ -8,13 +8,14 @@ import type { Difficulty, Move, Person, Point, Scene, State } from '../src/sim/m
 
 export class Run {
   s:State
-  constructor(difficulty:Difficulty='normal',seed=42,public reload=false){
+  constructor(difficulty:Difficulty='normal',seed=42,public reload=false,private observe?:(m:Move,s:State)=>void){
     this.s=newGame('queen','Ника',difficulty,seed)
   }
   play(m:Move){
     const result=execute(this.s,m)
     assert.ok(result.ok,JSON.stringify(m)+' / Week '+this.s.week+' / '+result.message)
     this.s=result.state
+    this.observe?.(m,this.s)
     if(this.reload)assert.deepEqual(decode(encode(this.s)).state,this.s)
     return result
   }
@@ -50,7 +51,8 @@ export class Run {
     for(const kind of ['coal','ore','arsenal'] as const){
       const {x,y}=suggest(this.s,kind)!
       this.play({type:'build',kind,x,y})
-      this.play({type:'rail',from:this.s.nextId-1,to:3})
+      const other=this.s.nextId-1
+      this.play(kind==='arsenal'?{type:'rail',from:3,to:other}:{type:'rail',from:other,to:3})
     }
   }
   decide(){
@@ -67,8 +69,8 @@ export class Run {
   }
 }
 
-export function peaceful(difficulty:Difficulty='normal',seed=42,reload=false){
-  const r=new Run(difficulty,seed,reload)
+export function peaceful(difficulty:Difficulty='normal',seed=42,reload=false,observe?:(m:Move,s:State)=>void){
+  const r=new Run(difficulty,seed,reload,observe)
   r.industry()
   r.search('books');r.search('ruins');r.search('warehouse')
   r.story('lida');r.story('ranger');r.story('scribe')

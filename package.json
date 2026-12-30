@@ -17,7 +17,8 @@
     "terrain": "tsx scripts/ground.ts",
     "test:layout": "node tests/layout.mjs",
     "profile": "node tests/performance.mjs",
-    "verify": "npm test && npm run build && npm run test:layout && npm run test:browser"
+    "verify": "npm test && npm run build && npm run test:layout && npm run test:browser",
+    "test:campaign": "tsx tests/campaign.mjs"
   },
   "devDependencies": {
     "@types/node": "^24.19.5",

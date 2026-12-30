@@ -1,4 +1,6 @@
 import { building, person } from '../content/catalog'
+import { derelict,isDistrict,projectAt,restoration } from '../content/works'
+import { personal } from '../content/confidants'
 import { leads } from '../content/stories'
 import { season } from '../sim/core'
 import { people, type Area,type Plan,type Point,type State } from '../sim/model'
@@ -35,7 +37,8 @@ export function inhabitants(s:State,t:number,hero:Point,walking:boolean,odom:num
     const p=whereabouts(s,id)
     if(s.hero.scene!==p.scene)continue
     const d=distance(p,hero),h=outdoor(p.scene)?101:129
-    const tag=s.quests[id]==='done'?'':s.quests[id]==='active'?'?':'!'
+    const more=s.quests[id]==='done'?personal(s,id):undefined
+    const tag=more?(more.unlocked&&!more.resolved?more.accepted?'?':'!':''):s.quests[id]==='active'?'?':'!'
     const actor=figurine(iso(p),'court','',h*5/6,h,26,'talk:'+id,person[id].name,tag)
     actor.row=i
     actor.col=d<3.9?direction(p,hero):[1,0,7,1,7,1,7,7,1,0][i]
@@ -118,16 +121,24 @@ export function scenery(s:State,plan:Plan){
     let {art}=a
     const pos=center(a)
     const hidden=a.id==='cache'&&s.relations.lida<50&&!s.finds.includes('cache')
-    const mark=leads[a.id]&&!s.finds.includes(a.id)&&!hidden?'lead':''
+    let mark=leads[a.id]&&!s.finds.includes(a.id)&&!hidden?'lead':''
     if(!art){
       if(!hidden)add(figurine(iso(pos),'spot','',60,52,0,'site:'+a.id,a.name,mark||'door'))
       continue
+    }
+    let name=a.name
+    if(city&&isDistrict(a.id)){
+      const project=projectAt(s,a.id)
+      art=project||derelict[a.id].art
+      name=project?restoration[project].name:derelict[a.id].name
+      if(!project&&!mark&&(s.week>0||s.quests.lida==='done'))mark='works'
     }
     if(frozen&&['house','blue'].includes(art))art='snowhome'
     if(scene==='east'&&a.id.includes('Home'))art='eastern'
     const w=({palace:665,chapel:212,statue:82,council:305,barracks:292,market:272,gate:292,ruins:246,
       fountain:a.w===1?123:208,boat:95,tent:165,wagon:121,fort:535,eastPalace:538,coastPalace:532} as Record<string,number>)[art]||a.w*104
-    const o=add(sprite(art,pos,w,art==='statue'?.13:art==='palace'?.246:.217,.58,'site:'+a.id,a.name,mark))
+    const o=add(sprite(art,pos,w,art==='statue'?.13:art==='palace'?.246:.217,.58,'site:'+a.id,name,mark))
+    if(art==='bakery'||art==='foundry')o.smoke=true
     if(['house','snowhome','cottage','blue'].includes(art))o.smoke=tileNoise(a.x,a.y,107)<(frozen?.77:.13)
   }
   if(!outdoor(scene))return {figures,walkers:[]}

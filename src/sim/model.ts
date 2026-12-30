@@ -1,3 +1,5 @@
+import type { Project } from '../content/works'
+
 export const goods = ['gold','food','wood','ore','coal','steel','rifles','cannons'] as const
 export type Good = typeof goods[number]
 export type Stock = Record<Good, number>
@@ -90,7 +92,8 @@ export type State = {
 }
 export type Move =
   | {type:'build';kind:Kind;x:number;y:number}
-  | {type:'upgrade'|'demolish'|'toggle'|'recipe';id:number}
+  | {type:'restore';project:Project}
+  | {type:'upgrade'|'demolish'|'toggle'|'recipe'|'priority';id:number}
   | {type:'rail';from:number;to:number}
   | {type:'track';x:number;y:number}
   | {type:'tax';rate:number}
@@ -98,7 +101,7 @@ export type Move =
   | {type:'council';law:Law}
   | {type:'lobby'|'pledge';faction:Faction}
   | {type:'tech';tech:Tech}
-  | {type:'quest'|'finish'|'gift'|'visit';person:Person;option?:number}
+  | {type:'quest'|'finish'|'gift'|'visit'|'hear'|'resolve';person:Person;option?:number}
   | {type:'edict';id:string}
   | {type:'search';id:string}
   | {type:'cell';id:string}

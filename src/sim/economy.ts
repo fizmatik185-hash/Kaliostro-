@@ -1,3 +1,5 @@
+import { charter } from '../content/confidants'
+import { built } from '../content/works'
 import { building } from '../content/catalog'
 import { goods, nations, type Building, type Cargo, type Good, type Kind, type Plan, type State, type Stock, type Cost, type Line } from './model'
 import { clamp, combine, lands, loyal, owns, recordOf, season } from './core'
@@ -19,9 +21,17 @@ export const foodCapacity=(s:State)=>140+100*levels(s,'barn')
 export function prices(s:State,good:Exclude<Good,'gold'>){
   const lot={food:12,wood:8,ore:6,coal:6,steel:3,rifles:4,cannons:1}[good]
   const base={food:[23,18,14,32][season(s)],wood:20,ore:15,coal:season(s)===3?25:16,steel:35,rifles:42,cannons:62}[good]
-  const factor=1-.035*nations.filter(n=>s.nations[n].trade).length
+  const factor=1-(charter(s,'east')?.08:0)-.035*nations.filter(n=>s.nations[n].trade).length
   return {lot,buy:Math.ceil(base*factor),sell:Math.floor(base*.55)}
 }
+export const recipes=(s:State)=>({
+ smelter:{input:{ore:loyal(s,'smith')?2:3,coal:charter(s,'smith')?1:2},output:{steel:s.laws.includes('freeguild')?4:3}},
+ rifles:{input:{steel:2},output:{rifles:(s.techs.includes('lathe')?6:4)+Number(built(s,'foundry'))}},
+ cannon:{input:{steel:4-Number(built(s,'foundry'))},output:{cannons:1}},
+})
+export const cropYield=(s:State,q:number)=>Math.floor([10,16,24,0][q]*(s.techs.includes('crop')?1.25:1))
+export const extraction=(s:State,k:'coal'|'ore')=>(k==='ore'?4:5)+(s.techs.includes('pump')?2:0)
+
 export function plan(s:State):Plan{
   const balances:Plan['balances']=[],lines:Line[]=[],shipments:Plan['shipments']=[],notes:string[]=[]
   const st={...s.stock}
@@ -40,10 +50,15 @@ export function plan(s:State):Plan{
   const trade=nations.filter(n=>s.nations[n].trade&&s.nations[n].status!=='war').length
   const salary=14+Math.ceil(s.army*(hard?.68:s.difficulty==='story'?.34:.45))+s.guards*2-(s.laws.includes('service')?4:0)
   post('Налоги и владения',{gold:income})
+  if(charter(s,'ranger'))post('Лесная застава',{wood:2})
+  if(winter&&charter(s,'baker'))post('Сухарный запас',{food:4})
+  if(built(s,'mint'))post('Монетный двор',{gold:10})
+  if(built(s,'pier'))post('Торговая пристань',{gold:trade*5,food:trade})
+  if(built(s,'citadel'))post('Западная цитадель',{gold:-4})
   post('Торговые договоры',{gold:trade*7})
   post('Союзы и подданные',{gold:(port?12:0)+(s.nations.east.agent?9:0),food:south?5:0})
   post('Двор и гарнизон',{gold:-salary})
-  post('Королевские школы',{gold:-s.techs.length*(hard?2:1)})
+  if(!built(s,'school'))post('Королевские школы',{gold:-s.techs.length*(hard?2:1)})
   post('Законы',{gold:(s.laws.includes('tariff')?12:0)-(s.laws.includes('assembly')?8:0)})
   post('Содержание зданий',{gold:-s.buildings.reduce((a,b)=>a+(b.paused?0:b.level*building[b.kind].upkeep),0)})
   const capacity=new Map<number,number>()
@@ -52,10 +67,11 @@ export function plan(s:State):Plan{
     lines.push(entry)
     return entry
   }
+  const recipe=recipes(s)
   const basic:Partial<Record<Kind,Cargo>>={
-    farm:{food:Math.floor([10,16,24,0][q]*(s.techs.includes('crop')?1.25:1))},
+    farm:{food:cropYield(s,q)},
     mill:{wood:q===1?8:6},barn:{food:winter?3:0},fort:{},
-    coal:{coal:5+(s.techs.includes('pump')?2:0)},ore:{ore:4+(s.techs.includes('pump')?2:0)},
+    coal:{coal:extraction(s,'coal')},ore:{ore:extraction(s,'ore')},
   }
   for(const b of s.buildings){
     if(!basic[b.kind])continue
@@ -81,8 +97,7 @@ export function plan(s:State):Plan{
     const l=line(b)
     if(b.paused)continue
     const req:Kind[]=kind==='smelter'?['ore','coal']:['smelter']
-    const inputs:Cargo=kind==='smelter'?{ore:loyal(s,'smith')?2:3,coal:2}:{steel:b.cannon?4:2}
-    const outputs:Cargo=kind==='smelter'?{steel:s.laws.includes('freeguild')?4:3}:b.cannon?{cannons:1}:{rifles:s.techs.includes('lathe')?6:4}
+    const {input:inputs,output:outputs}:{input:Cargo;output:Cargo}=kind==='smelter'?recipe.smelter:b.cannon?recipe.cannon:recipe.rifles
     for(let i=0;i<b.level;i++){
       const producers:Building[]=[]
       for(const k of req){
@@ -119,8 +134,9 @@ export function plan(s:State):Plan{
   }
   const foodNeed=(hard?10:8)+provinces+Math.ceil(s.army/(supply?9:6))-(loyal(s,'baker')?2:0)
   post('Рационы',{food:-foodNeed})
+  if(built(s,'bakery'))post('Городская пекарня',{food:3})
   if(s.laws.includes('bread'))post('Хлебные дворы',{food:-3})
-  if(winter)post('Отопление',{coal:-((hard?6:3)+provinces)})
+  if(winter)post('Отопление',{coal:-Math.max(0,(hard?6:3)+provinces-(charter(s,'north')?2:0))})
   if(st.food>foodCapacity(s)){
     const excess=st.food-foodCapacity(s)
     post('Излишки проданы',{food:-excess,gold:Math.floor(excess/3)})

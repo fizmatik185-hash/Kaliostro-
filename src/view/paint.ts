@@ -8,6 +8,7 @@ import { Roads } from './ground'
 import { Backdrop } from './backdrop'
 import { cart,citizen,facility,inhabitants,scenery,shipments,type Figure } from './scenery'
 import { sprites } from './sprites'
+import { projectArt } from './projects'
 
 type Region=Area&{target:string;mask?:string}
 export type Tool={kind:Kind|'track';pos:Point}
@@ -26,7 +27,7 @@ function mask(textures:Textures,id:string){
   if(masks[id])return masks[id]
   const g=canvas2d(maskSize,maskSize)
   if(id==='palace')g.drawImage(textures.palace,0,0,maskSize,maskSize)
-  else g.drawImage(textures.sprites,...sprites[id],0,0,maskSize,maskSize)
+  else g.drawImage(projectArt[id]?textures.works:textures.sprites,...sprites[id],0,0,maskSize,maskSize)
   return masks[id]=g.getImageData(0,0,maskSize,maskSize).data
 }
 
@@ -36,7 +37,7 @@ function paintSprite(c:Pen,t:Textures,o:Figure){
   if(art==='palace')c.drawImage(t.palace,x,y,size,h)
   else{
     if(o.turned){c.save();c.translate(at.x*2,0);c.scale(-1,1)}
-    c.drawImage(t.sprites,...sprites[art],x,y,size,h)
+    c.drawImage(projectArt[art]?t.works:t.sprites,...sprites[art],x,y,size,h)
     if(o.turned)c.restore()
   }
 }
@@ -98,7 +99,7 @@ function mark(c:Pen,p:Point,tag:string,active:boolean){
   poly(c,shape(r+3),'#483121da')
   poly(c,shape(r+1),'#ffdd84')
   poly(c,shape(r-1),fill)
-  const label=({lead:'✦',issue:'!',pause:'Ⅱ',ore:'◆',coal:'◆',door:'↑'} as Record<string,string>)[tag]||tag
+  const label=({lead:'✦',issue:'!',pause:'Ⅱ',works:'+',ore:'◆',coal:'◆',door:'↑'} as Record<string,string>)[tag]||tag
   c.fillStyle=tag==='ore'?'#ff9562':'#ffe7a3'
   c.textAlign='center';c.textBaseline='middle';c.font='bold 15px Georgia, serif';c.fillText(label,p.x,p.y+1)
 }

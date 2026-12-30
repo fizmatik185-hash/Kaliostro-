@@ -3,7 +3,7 @@ import { building } from '../content/catalog'
 import { eventById } from '../content/events'
 import { cellsOfAsh, leads } from '../content/stories'
 import { factions, goods, kinds, laws, nations, people, techs, type State } from './model'
-import { bounded, capitalSites, cells, deposits, grid, key, obstacles, overlap, same, trackClear, unkey } from './world'
+import { accessibleCity, bounded, bridge, capitalSites, cells, deposits, grid, key, obstacles, overlap, road, same, trackClear, unkey } from './world'
 import { safeName } from './core'
 
 const int=z.int().nonnegative().max(9999999)
@@ -60,11 +60,11 @@ export function decode(raw:string):Snapshot{
     }else if(deposits.some(a=>overlap(a,b)))ok=false
     if(!ok)break
     for(const c of cells(b)){
-      if(!bounded('capital',c.x,c.y)||occupied.has(key(c)))ok=false
+      if(!bounded('capital',c.x,c.y)||road('capital',c.x,c.y)||bridge('capital',c.x,c.y)||occupied.has(key(c)))ok=false
       occupied.add(key(c))
     }
   }
-  if(!ok||s.rails.some(k=>!trackClear(s,unkey(k)))||!bounded(s.hero.scene,s.hero.x,s.hero.y)||obstacles(s,s.hero.scene).has(key(s.hero))||s.event&&s.event.week!==s.week)throw new Error('Нарушена целостность карты. Загрузите другую копию.')
+  if(!ok||!accessibleCity(s)||s.rails.some(k=>!trackClear(s,unkey(k)))||!bounded(s.hero.scene,s.hero.x,s.hero.y)||obstacles(s,s.hero.scene).has(key(s.hero))||s.event&&s.event.week!==s.week)throw new Error('Нарушена целостность карты. Загрузите другую копию.')
   return d
 }
 export function encode(s:State,now=Date.now()):string{

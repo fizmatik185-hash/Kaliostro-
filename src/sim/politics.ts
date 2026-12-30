@@ -1,3 +1,4 @@
+import { charter } from '../content/confidants'
 import { law } from '../content/catalog'
 import { type State, type Cost, type Effect, type Law, factions } from './model'
 import { loyal } from './core'
@@ -5,7 +6,8 @@ import { loyal } from './core'
 export function votes(s:State,id:Law){
   const item=law[id]
   return factions.map((key,i)=>{
-    const threshold=item.need[i]-(key==='nobles'&&loyal(s,'countess')?10:0)
+    const supportBonus=key==='nobles'&&loyal(s,'countess')?10:key==='folk'&&charter(s,'lida')||key==='guild'&&charter(s,'countess')?6:0
+    const threshold=item.need[i]-supportBonus
     const support=s.factions[key]
     return {key,threshold,support,yes:support>=threshold}
   })

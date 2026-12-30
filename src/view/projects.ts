@@ -1,0 +1,1 @@
+export const projectArt: Record<string,[number,number,number,number]>={"burnt":[2,13,332,311],"oldPier":[338,12,332,313],"oldTower":[674,3,332,331],"bakery":[5,338,326,332],"pier":[338,342,332,324],"school":[678,338,324,332],"mint":[7,674,323,332],"foundry":[338,681,332,318],"citadel":[674,685,332,311]}

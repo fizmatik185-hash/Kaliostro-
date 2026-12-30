@@ -15,6 +15,7 @@ import { sign } from '../sim/core'
 import { goods,type Cost,type Good } from '../sim/model'
 import { artUrl } from '../view/assets'
 import { sprites } from '../view/sprites'
+import { projectArt } from '../view/projects'
 
 const glyphs:Record<string,IconNode>={
   pulse:Activity,left:ArrowLeft,right:ArrowRight,leave:ArrowUpRight,down:ArrowDown,up:ArrowUp,
@@ -46,7 +47,8 @@ export function picture(id:string){
   const cell=sprites[id]
   if(!cell)return '<i class="art '+esc(id)+'"></i>'
   const [x,y,w,h]=cell
-  return '<svg class="miniature" viewBox="'+[x,y,w,h].join(' ')+'" aria-hidden="true"><image width="2352" height="2016" href="'+artUrl('sprites')+'"/></svg>'
+  const src=projectArt[id]?['works',1008,1008]:['sprites',2352,2016]
+  return '<svg class="miniature" viewBox="'+[x,y,w,h].join(' ')+'" aria-hidden="true"><image width="'+src[1]+'" height="'+src[2]+'" href="'+artUrl(String(src[0]))+'"/></svg>'
 }
 export const art=(index:number)=>'<div class="story-art" style="background-position:'+index%2*100+'% '+Math.floor(index/2)*50+'%"></div>'
 export function button(a:string,content:string,cls='',label='',disabled=false,extra=''){

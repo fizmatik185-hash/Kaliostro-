@@ -3,6 +3,7 @@ import './ui/common.css'
 import './ui/hud.css'
 import { score } from './audio'
 import { building,place } from './content/catalog'
+import { isDistrict,restoration } from './content/works'
 import { leads } from './content/stories'
 import { eventById } from './content/events'
 import { preferences as prefs,syncSettings,type Preferences } from './settings'
@@ -199,7 +200,8 @@ async function approach(a:Site){
    const doors:Record<string,Scene>={palace:'hall',upstairs:'archive',downstairs:'hall',exit:'capital',return:'capital'}
    if(doors[a.id]){void travel(doors[a.id]);return}
    const routes:Record<string,string>={market:'market',council:'council',throne:'council',chapel:'cult',barracks:'army',gate:'world',fountain:'kingdom',abroadMarket:'market'}
-   if(routes[a.id])show(routes[a.id])
+   if(isDistrict(a.id)&&a.id!=='ruins')show('works:'+a.id)
+   else if(routes[a.id])show(routes[a.id])
    else if(nations.includes(scene as Nation))show('nation:'+scene)
    else show('inspect:'+a.id)
  },face)
@@ -289,6 +291,17 @@ async function move(m:Move){
    dialog(eventReply(s.progress.victories>before.progress.victories?'Победа':'Поражение',msg,'',5))
    score.cue('bell');return
  }
+ if(m.type==='restore'){
+   const project=restoration[m.project]
+   const lot=sites('capital').find(a=>a.id===project.site)!
+   score.cue('hammer')
+   if(s.hero.scene==='capital'){
+     show()
+     map.look(center(lot),-78,.87,'site:'+lot.id)
+   }else show('works:'+lot.id)
+   notice(msg)
+   return
+ }
  if(m.type==='build'){
    map.setTool(null)
    paintFront();show()
@@ -306,10 +319,16 @@ async function move(m:Move){
    score.cue('paper')
    return
  }
- if(m.type==='visit'||m.type==='quest'||m.type==='finish'||m.type==='gift'){
-   const said=m.type==='visit'||m.type==='finish'?msg.slice(msg.indexOf(' · ')+3):m.type==='gift'?reply:''
+ if(m.type==='visit'||m.type==='quest'||m.type==='finish'||m.type==='gift'||m.type==='hear'||m.type==='resolve'){
+   const said=m.type==='visit'||m.type==='finish'||m.type==='resolve'?msg.slice(msg.indexOf(' · ')+3):m.type==='gift'?reply:''
    show('conversation:'+m.person,said)
-   if(m.type==='gift'||m.type==='quest')notice(msg)
+   if(m.type==='gift'||m.type==='quest'||m.type==='hear'){
+     const response=document.createElement('small')
+     response.setAttribute('role','status')
+     response.className='dialogue-note'
+     response.textContent=m.type==='gift'?'Подарок вручён':msg
+     panel.querySelector('.dialogue-profile>div')?.append(response)
+   }
    score.cue(m.type==='gift'?'coins':'paper')
    return
  }
@@ -483,6 +502,11 @@ async function handle(command:string){
  }
  case 'place':await placeBuilding(arg as Kind|'track');return
  case 'suggest':if(map.tool)await placeBuilding(map.tool.kind);return
+ case 'zoomSite':{
+   const location=sites('capital').find(a=>a.id===arg)
+   if(location&&await travel('capital',false))map.look(center(location),-78,.87,'site:'+arg)
+   return
+ }
  case 'show':{
    const b=state.buildings.find(b=>b.id===Number(arg))
    if(b&&await travel('capital',false))map.look(center(b),-54,.85,'facility:'+b.id)

@@ -331,3 +331,8 @@ html.large :is(.drawer,.modal-box) .prose,html.large blockquote{font-size:1.48re
  .pause-menu .center-head h2{font-size:1.72rem}
  .pause-menu>.btn:first-of-type{grid-column:span 2}
 }
+.before-after .miniature{width:76px;height:76px}
+.before-after .section-head h3{font-size:1.21rem}
+.before-after p{font-size:.9rem}
+@media(max-width:375px){.before-after .miniature{width:59px;height:59px}.before-after{gap:8px}}
+.dialogue-note{grid-column:1/-1;color:var(--green,#b4daab);line-height:1.36;overflow-wrap:anywhere}

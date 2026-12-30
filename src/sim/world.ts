@@ -223,6 +223,39 @@ export function trackClear(s:State,p:Point){
   return bounded('capital',p.x,p.y)&&!siteAt('capital',p)&&!buildingAt(s,p)
     &&!deposits.some(d=>inside(d,p))&&!people.some(id=>{const l=whereabouts(s,id);return l.scene==='capital'&&same(l,p)})
 }
+// With corner cutting forbidden, a diagonal step adds no new reachable tiles.
+// One flood from the palace checks all doors, witnesses and the hero at once.
+const openGround=new Uint8Array(64*64)
+for(let y=0;y<44;y++)for(let x=0;x<44;x++)openGround[x+64*y]=Number(bounded('capital',x,y))
+const cityPeople=people.map(id=>locations[id]).filter(p=>p.scene==='capital')
+const entrances=[
+ ...cityPeople.map(p=>perimeter({...p,w:1,h:1})),
+ ...capitalSites.filter(site=>!site.id.startsWith('home')||site.id==='home7'||site.id==='home17')
+   .map(site=>site.door?[site.door]:perimeter(site))
+].map(points=>points.map(key))
+
+export function accessibleCity(s:State,extra?:Area){
+ const tiles=openGround.slice()
+ for(const k of obstacles(s,'capital',true))tiles[k]=0
+ if(extra)for(const p of cells(extra))tiles[key(p)]=0
+ const start=key(arrivals.capital)
+ if(!tiles[start])return false
+ const queue=new Uint16Array(44*44)
+ let n=1
+ queue[0]=start
+ tiles[start]=2
+ for(let i=0;i<n;i++){
+   const k=queue[i]
+   for(const delta of [-64,-1,1,64]){
+     const j=k+delta
+     if(tiles[j]!==1)continue
+     tiles[j]=2
+     queue[n++]=j
+   }
+ }
+ if(s.hero.scene==='capital'&&tiles[key(s.hero)]!==2)return false
+ return entrances.every(group=>group.some(k=>tiles[k]===2))
+}
 export function placement(s:State,kind:Kind,p:Point,thorough=false):string {
   const a=areaFor(kind,p)
   if(!Number.isInteger(p.x)||!Number.isInteger(p.y)||cells(a).some(t=>!bounded('capital',t.x,t.y)||bridge('capital',t.x,t.y)))return 'Здесь нет свободной суши.'
@@ -236,19 +269,12 @@ export function placement(s:State,kind:Kind,p:Point,thorough=false):string {
   if(inside(a,arrivals.capital)||inside(a,point(16,19)))return 'Оставьте проход для двора.'
   if(kind==='farm'&&(p.y<27||p.x>24))return 'Ферме нужна плодородная земля Золотых полей.'
   if(kind==='mill'&&p.x>12&&p.y<34)return 'Лесопилке нужна западная или южная опушка.'
-  if(thorough){
-    const block=obstacles(s,'capital')
-    for(const c of cells(a))block.add(key(c))
-    const all = [arrivals.capital,...people.map(id=>whereabouts(s,id)).filter(l=>l.scene==='capital')]
-    if(s.hero.scene==='capital')all.push(grid(s.hero))
-    for(const goal of all)if(!walk(s,'capital',arrivals.capital,[goal],block).length)return 'Здание перекроет единственную дорогу.'
-    for(const z of capitalSites.filter(z=>!z.id.startsWith('home')))if(!walk(s,'capital',arrivals.capital,perimeter(z),block).length)return 'Оставьте проход к зданию.'
-  }
+  if(thorough&&!accessibleCity(s,a))return 'Оставьте проход к людям и зданиям.'
   return ''
 }
 export function suggest(s:State,kind:Kind):Point|null{
   const target=lots[kind]
-  if(kind==='coal'||kind==='ore')return deposits.find(d=>d.kind===kind&&!placement(s,kind,d))||null
+  if(kind==='coal'||kind==='ore')return deposits.find(d=>d.kind===kind&&!placement(s,kind,d,true))||null
   for(let d=0;d<43;d++)for(let y=target.y-d;y<=target.y+d;y++)for(let x=target.x-d;x<=target.x+d;x++){
     if(Math.max(Math.abs(x-target.x),Math.abs(y-target.y))!==d)continue
     if(!placement(s,kind,{x,y},true))return {x,y}

@@ -1,4 +1,5 @@
 import { difficulty,faction,law,technology } from '../content/catalog'
+import { built } from '../content/works'
 import { cellsOfAsh,leads } from '../content/stories'
 import { dangers } from '../sim/campaign'
 import { allies,dateOf,lands,maxSeals,season,sign } from '../sim/core'
@@ -27,7 +28,7 @@ export function kingdom(s:State,p:Plan){
    pair(stamp('seals')+' Печати',s.seals+' / '+maxSeals(s))+sub('Крупные решения требуют печати. Каждую неделю запас обновляется.'))+
   '<div class="figures">'+[['Земли',lands(s)],['Оборона',defence],['Союзы',allies(s).length]].map(([k,v])=>'<span><b>'+v+'</b>'+k+'</span>').join('')+'</div>'+
   row(nav('edict','Издать указ','feather','main'),nav('taxes','Налоги','tax'))+
-  promise(s)+
+  promise(s)+link('works','Восстановление города','town')+
   '<div class="more-grid">'+list.map(([id,t,ic])=>button(id,icon(ic)+t)).join('')+'</div>'+
   act(s,{type:'guide'},{glyph:'help'}))
 }
@@ -65,7 +66,7 @@ export function orders(s:State){
 export function school(s:State){
  return government(s,'tech',
   head('Королевские школы',tag(s.techs.length+' из '+techs.length))+
-  tip('Одно открытие в неделю. Новая школа даёт 3 поддержки цехов и требует '+(s.difficulty==='hard'?2:1)+' мон. в неделю.','book')+
+  tip('Одно открытие в неделю. Новая школа даёт 3 поддержки цехов. '+(built(s,'school')?'Академия оплачивает содержание школ.':'Содержание каждой школы · '+(s.difficulty==='hard'?2:1)+' мон. в неделю.'),'book')+
   techs.map(k=>{
    const t=technology[k],known=s.techs.includes(k)
    return card((t.after?kicker('После «'+technology[t.after].name+'»'):'')+

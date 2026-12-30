@@ -1,4 +1,6 @@
 import { building, country, faction, law, person, resource, tactics, technology } from '../content/catalog'
+import { charter,personal,requiredTrust } from '../content/confidants'
+import { projectAt,recordWork,restoration } from '../content/works'
 import { eventById } from '../content/events'
 import { cellsOfAsh, leads, stories } from '../content/stories'
 import { advance, outcome } from './campaign'
@@ -34,6 +36,27 @@ function command(s:State,m:Move):Command {
       return make('Построить · '+b.name,b.desc,{...b.cost,seals:1},reason,t=>{
         t.buildings.push(createBuilding(m.kind,m,t.nextId++))
         return 'Построено · '+b.name
+      })
+    }
+    case 'restore':{
+      const work=restoration[m.project]
+      const complete=projectAt(s,work.site)
+      const blocked=complete?'Здесь уже есть здание «'+restoration[complete].name+'».':!work.allowed(s)?work.requirement:''
+      return make(work.name,work.benefit+' После строительства сменить проект нельзя.',{...work.cost,seals:1},blocked,t=>{
+        recordWork(t,m.project)
+        adjust(t,work.effect)
+        return work.name+' · '+work.after
+      })
+    }
+    case 'priority':{
+      const b=s.buildings.find(row=>row.id===m.id)
+      if(!b||!['smelter','arsenal'].includes(b.kind))return deny('Выберите плавильню или оружейную.')
+      const first=s.buildings.find(row=>row.kind===b.kind)!
+      return make('Снабжать первым','Цех будет получать сырьё раньше других цехов этого типа.',{},first===b&&'Уже первый в очереди.',t=>{
+        const idx=t.buildings.findIndex(row=>row.id===m.id)
+        const top=t.buildings.findIndex(row=>row.kind===b.kind)
+        t.buildings.splice(top,0,t.buildings.splice(idx,1)[0])
+        return building[b.kind].name+' №'+b.id+' · первая в очереди'
       })
     }
     case 'toggle':case 'upgrade':case 'demolish':case 'recipe':{
@@ -124,7 +147,8 @@ function command(s:State,m:Move):Command {
     case 'tech':{
       const item=technology[m.tech]
       const locked=item.after&&!s.techs.includes(item.after)
-      return make('Изучить',item.desc,{...item.cost,seals:1},s.techs.includes(m.tech)?'Изучено.':locked?'Сначала · '+technology[item.after!].name:spent('tech'),t=>{
+      const gold=Math.max(0,(item.cost.gold||0)-(charter(s,'scribe')?12:0))
+      return make('Изучить',item.desc,{...item.cost,gold,seals:1},s.techs.includes(m.tech)?'Изучено.':locked?'Сначала · '+technology[item.after!].name:spent('tech'),t=>{
         t.techs.push(m.tech);t.used.push('tech')
         adjust(t,{guild:3})
         return 'Изучено · '+item.name
@@ -139,6 +163,25 @@ function command(s:State,m:Move):Command {
         adjust(t,e.effect)
         t.used.push(id)
         return e.name+' · '+goodsText(e.effect)
+      })
+    }
+    case 'hear':case 'resolve':{
+      const who=m.person,title=person[who].name
+      const {c,unlocked,accepted,resolved,ready}=personal(s,who)
+      if(!closeTo(s,who))return deny('Нужна личная встреча.')
+      if(resolved)return deny('Дело уже решено.')
+      if(!unlocked)return deny('Выполните первую просьбу и наберите '+requiredTrust+' доверия. Вернитесь на следующей неделе.')
+      if(m.type==='hear')return make('Взяться за дело',c.task,{},accepted&&'Дело уже принято.',t=>{
+        t.choices['case:'+who]='open'
+        return 'Новое дело · '+c.name
+      })
+      const option=m.option??0,a=c.choices[option]
+      if(!a)return deny('Нет такого решения.')
+      const reason=!accepted?'Сначала выслушайте просьбу.':!ready?c.task:''
+      return make(a.label,goodsText({...a.effect,person:who})+(option===0?' · '+c.perk:''),a.cost||{},reason,t=>{
+        t.choices['case:'+who]=String(option)
+        adjust(t,{...a.effect,person:who})
+        return title+' · '+a.response
       })
     }
     case 'visit':case 'gift':case 'quest':case 'finish':{
@@ -166,6 +209,7 @@ function command(s:State,m:Move):Command {
       return make(reply.label,goodsText(reply.effect),reply.cost||{},far||(s.quests[who]!=='active'?'Сначала примите просьбу.':!story.ready(s)?story.task:''),t=>{
         t.quests[who]='done'
         t.choices[who]=String(opt)
+        t.choices['return:'+who]=String(t.week+1)
         adjust(t,{...reply.effect,person:who})
         return name+' · '+reply.response
       })

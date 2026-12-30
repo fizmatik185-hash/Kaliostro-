@@ -1,3 +1,5 @@
+import { charter } from '../content/confidants'
+import { built } from '../content/works'
 import { country } from '../content/catalog'
 import { adjust, allies, clamp, lands, loyal, note, rng, season } from './core'
 import { levels } from './economy'
@@ -9,8 +11,8 @@ export function strength(s:State){
   const power=Math.floor(s.army*.72+armed*1.42)
     +Math.min(s.stock.cannons,Math.floor(s.army/4))*8
     +(loyal(s,'general')?8:0)+(s.techs.includes('rifling')?3*Math.floor(armed/4):0)
-    +alliesPower+(s.nations.north.agent?10:0)
-  const defence=power+levels(s,'fort')*14+s.guards*8+(s.laws.includes('service')?12:0)+(allies(s).includes('north')?10:0)
+    +alliesPower+(s.nations.north.agent?10:0)+(built(s,'citadel')?8:0)
+  const defence=power+(charter(s,'general')?9:0)+(built(s,'citadel')?18:0)+levels(s,'fort')*14+s.guards*8+(s.laws.includes('service')?12:0)+(allies(s).includes('north')?10:0)
   return {power,defence,armed,alliesPower}
 }
 export const enemy=(s:State,id:Nation)=>{
@@ -23,7 +25,7 @@ export function matchup(s:State,id:Nation,how:Tactic|'defend'){
   const bonus=how==='flank'?(guide?17:-8):how==='siege'?Math.min(4,s.stock.cannons)*6:how==='charge'?Math.floor(s.army*.32):0
   const ours=how==='defend'?defence:power+bonus
   const theirs=enemy(s,id)
-  const cost:Cost=how==='defend'?{}:{seals:1,food:(how==='siege'?14:9)*(season(s)===3?2:1)-(s.techs.includes('supply')?4:0),gold:how==='flank'?18:12}
+  const cost:Cost=how==='defend'?{}:{seals:1,food:(how==='siege'?14:9)*(season(s)===3?2:1)-(s.techs.includes('supply')?4:0)-(charter(s,'coast')?3:0),gold:how==='flank'?18:12}
   const chance=clamp(50+(ours-theirs)*2,0,100)
   return {ours,theirs,chance,cost,bonus}
 }

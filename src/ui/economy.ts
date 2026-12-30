@@ -1,13 +1,14 @@
 import { building,resource,seasonNames,seasonText } from '../content/catalog'
+import { derelict,lotsToRestore,projectAt,projects,restoration,type BlockId } from '../content/works'
 import { season,sign,spending } from '../sim/core'
-import { foodCapacity,prices } from '../sim/economy'
+import { cropYield,extraction,foodCapacity,prices,recipes } from '../sim/economy'
 import { goods,kinds,type Building,type Good,type Kind,type Plan,type State } from '../sim/model'
 import { quote } from '../sim/actions'
 import { balance,button,esc,icon,picture,stamp } from './shared'
 import { act,actionId,amount,card,costOf,deltaList,drawer,effectText,gap,head,kicker,link,nav,pair,ready,row,statusBar,sub,tab,tag,text,tip } from './components'
 
 const stockTabs=(page:string)=>tab(page,[['treasury','Сводка'],['market','Рынок'],['taxes','Налоги'],['calendar','Сезоны']])
-const buildTabs=(page:string)=>tab(page,[['build','Построить'],['production','Здания'],['network','Рельсы']])
+const buildTabs=(page:string)=>tab(page,[['build','Построить'],['production','Здания'],['network','Рельсы'],['works','Город']])
 const economy=(s:State,page:string,body:string)=>drawer('treasury',body,{tabs:stockTabs(page),top:page==='treasury'?'':statusBar(s)})
 const industry=(s:State,page:string,body:string)=>drawer('production',body,{tabs:buildTabs(page),top:statusBar(s),heading:'Промышленность'})
 export function ledger(s:State,p:Plan){
@@ -89,7 +90,7 @@ export function production(s:State,p:Plan){
    row(link('network','Поставки · '+p.shipments.length,'rail')))+
   head('Ваши здания',tag(String(s.buildings.length)))+
   (s.buildings.length?s.buildings.map(b=>button('facility:'+b.id,picture(b.kind)+'<span><strong>'+building[b.kind].name+' №'+b.id+'</strong><small>Уровень '+b.level+' · '+(b.paused?'стоит':building[b.kind].upkeep*b.level+' мон. в неделю')+'</small>'+floorInfo(b,p)+'</span>'+icon('next'),'pick-row facility-row')).join(''):tip('Зданий нет. Заложите первую шахту.'))+
-  nav('build','Поставить здание','hammer','main'))
+  nav('build','Поставить здание','hammer','main')+link('works','Восстановить кварталы','town'))
 }
 const pairings=(s:State,which?:number)=>{
  const rows:string[]=[]
@@ -112,15 +113,28 @@ export function network(s:State,p:Plan){
   (p.shipments.length?'<div class="rows">'+p.shipments.map(x=>pair('№'+x.from+' → №'+x.to,amount(x.good,x.amount))).join('')+'</div>':'')+
   pairings(s)+nav('place:track','Уложить или снять одну секцию','hammer')+link('build','Добавить здание'))
 }
+function description(s:State,k:Kind){
+ const {smelter,rifles,cannon}=recipes(s)
+ switch(k){
+ case 'arsenal':return 'На партию из '+rifles.output.rifles+' руж. требуется '+rifles.input.steel+' стали, на пушку — '+cannon.input.steel+'. Сталь поступает по рельсам.'
+ case 'smelter':return 'На '+smelter.output.steel+' стали требуется '+smelter.input.ore+' руды и '+smelter.input.coal+' угля. Нужны пути от шахты и бура.'
+ case 'farm':return 'На каждом уровне с весны до зимы за неделю созревает '+[0,1,2,3].map(q=>cropYield(s,q)).join(' / ')+' зерна.'
+ case 'ore':case 'coal':return 'Добыча за неделю на каждом уровне · '+extraction(s,k)+(k==='ore'?' руды.':' угля.')+' Соедините рельсами с плавильней.'
+ default:return building[k].desc
+ }
+}
 export function facilityPage(s:State,p:Plan,id:number){
  const b=s.buildings.find(x=>x.id===id)
  if(!b)return production(s,p)
  const l=p.lines.find(x=>x.id===id)!
  const item=building[b.kind]
+ const siblings=s.buildings.filter(other=>other.kind===b.kind)
+ const priority=['smelter','arsenal'].includes(b.kind)&&siblings.length>1
  const related=({coal:['smelter'],ore:['smelter'],smelter:['coal','ore','arsenal'],arsenal:['smelter']} as Partial<Record<Kind,Kind[]>>)[b.kind]
  return drawer('production',
   '<div class="building-head">'+picture(b.kind)+'<div>'+kicker('Уровень '+b.level+' из 3')+head(item.name+' №'+b.id)+floorInfo(b,p)+'</div></div>'+
-  text(item.desc)+
+  text(description(s,b.kind))+
+  (priority?card(head('Порядок снабжения',tag((siblings.indexOf(b)+1)+' из '+siblings.length))+(siblings[0]===b?ready('Получает сырьё первым'):act(s,{type:'priority',id},{glyph:'up',details:true}))):'')+
   card(pair('Содержание',amount('gold',b.paused?0:item.upkeep*b.level))+
     (l.loads&&Object.keys(l.input).length?pair('Сырьё',deltaList(l.input,true)):'')+(Object.keys(l.out).length?pair('За неделю',deltaList(l.out)):'')+
     (b.kind==='arsenal'?pair('Заказ',b.cannon?'Пушки':'Ружья')+act(s,{type:'recipe',id},{glyph:'factory'}):''))+
@@ -131,4 +145,31 @@ export function facilityPage(s:State,p:Plan,id:number){
   gap(b.level<3?act(s,{type:'upgrade',id},{glyph:'up',details:true}):ready('Наивысший уровень'),
   act(s,{type:'demolish',id},{ask:true,glyph:'trash',cls:'danger'})),
   {heading:'Управление зданием',top:statusBar(s),back:'production'})
+}
+
+export function works(s:State,focus?:BlockId){
+ if(!focus){
+  return industry(s,'works',
+    head('Восстановление города',tag(lotsToRestore.filter(x=>projectAt(s,x)).length+' / 3'))+
+    tip('На каждом пустыре можно восстановить одно здание. Вы получите поддержку одних сословий и рискуете потерять доверие других. Эти решения сохраняются до конца правления.','town')+
+    lotsToRestore.map(id=>{
+     const project=projectAt(s,id),before=derelict[id]
+     const options=projects.filter(p=>restoration[p].site===id)
+     return button('works:'+id,picture(project||before.art)+'<span><strong>'+(project?restoration[project].name:before.name)+'</strong>'+
+       (project?ready('Построено')+sub(restoration[project].benefit):'<small>'+options.map(p=>restoration[p].name).join(' или ')+'</small>')+'</span>'+icon('next'),'pick-row')
+    }).join('')+link('district','Открыть карту города','compass'))
+ }
+ const place=derelict[focus],project=projectAt(s,focus)
+ const content='<div class="building-head">'+picture(project||place.art)+'<div>'+kicker('Городские проекты')+
+  head(project?restoration[project].name:place.name)+
+  (project?ready('Восстановлено'):sub('Один из двух проектов'))+'</div></div>'+
+  text(project?restoration[project].after:place.memo,'prose')+
+  row(nav('zoomSite:'+focus,'На карте','pin'),
+   (focus==='ruins'&&!s.finds.includes('ruins')?nav('lead:ruins','Осмотреть','search'):''))+
+  (project?tip(restoration[project].benefit,'done'):projects.filter(k=>restoration[k].site===focus).map(k=>{
+    const option=restoration[k]
+    return card('<div class="building-head before-after">'+picture(k)+'<div>'+head(option.name)+text(option.benefit)+'</div></div>'+
+      effectText(option.effect)+act(s,{type:'restore',project:k},{glyph:'hammer',label:'Восстановить',cls:'main',ask:true}))
+  }).join(''))
+ return drawer('works',content,{back:'works',top:statusBar(s),heading:'Судьба квартала'})
 }
