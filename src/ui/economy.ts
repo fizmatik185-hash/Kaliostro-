@@ -92,26 +92,42 @@ export function production(s:State,p:Plan){
   (s.buildings.length?s.buildings.map(b=>button('facility:'+b.id,picture(b.kind)+'<span><strong>'+building[b.kind].name+' №'+b.id+'</strong><small>Уровень '+b.level+' · '+(b.paused?'стоит':building[b.kind].upkeep*b.level+' мон. в неделю')+'</small>'+floorInfo(b,p)+'</span>'+icon('next'),'pick-row facility-row')).join(''):tip('Зданий нет. Заложите первую шахту.'))+
   nav('build','Поставить здание','hammer','main')+link('works','Восстановить кварталы','town'))
 }
-const pairings=(s:State,which?:number)=>{
- const rows:string[]=[]
+const pairings=(s:State,which?:number,slot=0)=>{
+ const pairs:[Building,Building][]=[]
  for(const furnace of s.buildings.filter(b=>b.kind==='smelter')){
   for(const b of s.buildings.filter(b=>['coal','ore','arsenal'].includes(b.kind))){
     if(which&&which!==furnace.id&&which!==b.id)continue
     const [a,z]=b.kind==='arsenal'?[furnace,b]:[b,furnace]
-    const m={type:'rail' as const,from:a.id,to:z.id}
-    const q=quote(s,m),linked=q.reason==='Уже соединены.'
-    rows.push(card('<div class="rail-links">'+picture(a.kind)+icon('right')+picture(z.kind)+'<span>'+building[a.kind].name+' №'+a.id+'<br/>'+building[z.kind].name+' №'+z.id+'</span></div>'+
-     (linked?ready('Путь проложен'):sub(q.description.split(' · ').pop()||'')+act(s,m,{glyph:'rail',cls:'main'})),'route-card'))
+    pairs.push([a,z])
   }
  }
- return rows.join('')||tip('Для маршрута нужна плавильня и хотя бы одна шахта, бур или оружейная.','rail')
+ if(!pairs.length)return tip('Для маршрута нужна плавильня и хотя бы одна шахта, бур или оружейная.','rail')
+ // Avoid constructing and quoting every possible route on large networks.
+ const perPage=8
+ if(!which&&pairs.length>perPage){
+   return head('Выберите плавильню')+s.buildings.filter(b=>b.kind==='smelter').map(b=>
+     link('network:'+b.id+'-0','Плавильня №'+b.id+' · уровень '+b.level,'factory')).join('')
+ }
+ const pages=Math.ceil(pairs.length/perPage)
+ const current=Math.max(0,Math.min(slot,pages-1))
+ const picker=pages>1?row(current>0?nav('network:'+which+'-'+(current-1),'Назад','left'):'',
+   current<pages-1?nav('network:'+which+'-'+(current+1),'Ещё пути','right'):''):''
+ return (pages>1?sub('Маршруты · страница '+(current+1)+' из '+pages):'')+
+ pairs.slice(current*perPage,(current+1)*perPage).map(([a,z])=>{
+    const m={type:'rail' as const,from:a.id,to:z.id}
+    const q=quote(s,m),linked=q.reason==='Уже соединены.'
+    return card('<div class="rail-links">'+picture(a.kind)+icon('right')+picture(z.kind)+'<span>'+building[a.kind].name+' №'+a.id+'<br/>'+building[z.kind].name+' №'+z.id+'</span></div>'+
+     (linked?ready('Путь проложен'):sub(q.description.split(' · ').pop()||'')+act(s,m,{glyph:'rail',cls:'main'})),'route-card')
+ }).join('')+picker
 }
-export function network(s:State,p:Plan){
+export function network(s:State,p:Plan,filter=''){
+ const [source,slot]=filter.split('-').map(Number)
+ const picked=source?s.buildings.find(b=>b.id===source):null
  return industry(s,'network',
   head('Железная дорога',tag(s.rails.length+' секц.'))+
   tip('Рельсы соединяют края зданий. Автопрокладка использует свободные клетки. Каждый уровень поставщика обслуживает одну партию в неделю.','rail')+
   (p.shipments.length?'<div class="rows">'+p.shipments.map(x=>pair('№'+x.from+' → №'+x.to,amount(x.good,x.amount))).join('')+'</div>':'')+
-  pairings(s)+nav('place:track','Уложить или снять одну секцию','hammer')+link('build','Добавить здание'))
+  (picked?link('facility:'+source,building[picked.kind].name+' №'+source,'factory')+pairings(s,source,slot):pairings(s))+nav('place:track','Уложить или снять одну секцию','hammer')+link('build','Добавить здание'))
 }
 function description(s:State,k:Kind){
  const {smelter,rifles,cannon}=recipes(s)

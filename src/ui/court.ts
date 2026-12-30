@@ -2,6 +2,7 @@ import { person,place } from '../content/catalog'
 import { personal,requiredTrust } from '../content/confidants'
 import { leads,stories } from '../content/stories'
 import { bonus,relationName } from '../sim/actions'
+import { legacy } from '../sim/legacy'
 import { objectives } from '../sim/campaign'
 import { dateOf,season } from '../sim/core'
 import { nations,people,type Nation,type Person,type Site,type State } from '../sim/model'
@@ -96,7 +97,7 @@ export function journal(s:State,page:string){
    body=head('Возрождение Калиостро',tag(score+' / '+tasks.length))+
     meter(score,'honey',tasks.length)+
     (s.mode==='free'?ready('Кампания пройдена · свободная игра'):sub('Выполните все цели одновременно к концу недели. После победы можно продолжить правление.'))+
-    promise(s)+
+    (s.mode==='free'?link('legacy','Свершения короны','crown'):'')+promise(s)+
     tasks.map(t=>button(t.page,icon(t.done?'done':'target')+'<span><strong>'+t.name+'</strong><small>'+t.text+'</small><em>'+t.value+'</em></span>'+icon('next'),'pick-row objective-row '+(t.done?'complete':''))).join('')+
     tip('Авторитет 0, влияние Братства 100, потеря столицы или три недели мятежа завершают правление.','warn')
  }else if(page==='story'){
@@ -124,11 +125,18 @@ export function journal(s:State,page:string){
        (p.resolved?head(p.c.name)+sub(p.reply!.label)+(p.perk?ready(p.perk):''):
         !p.unlocked?link('talk:'+k,s.relations[k]<requiredTrust?'Нужно доверие · '+s.relations[k]+' / '+requiredTrust:'Новая встреча через неделю','talk'):''))
     }).join(''):'')
+ }else if(page==='legacy'){
+   const rewards=legacy(s)
+   const total=rewards.filter(r=>r.date).length
+   body=head('Наследие короны',tag(total+' / '+rewards.length))+
+    meter(total,'honey',rewards.length)+
+    sub('Награды записываются в конце недели и остаются в этой партии. Их можно получить и после победы. Для прохождения кампании они не нужны.')+
+    rewards.map(r=>button(r.page,icon(r.icon)+'<span><strong>'+r.name+'</strong><small>'+r.task+'</small>'+(r.date?'<em>'+dateOf(r.date)+'</em>':'')+'</span>'+icon(r.date?'done':'next'),'pick-row objective-row '+(r.date?'complete':''))).join('')
  }else{
    body=head('Хроника правления')+(s.report?link('report','Итоги прошлой недели','news'):'')+
     '<div class="timeline">'+s.journal.map((m,i)=>(!i||m.week!==s.journal[i-1].week?kicker(dateOf(m.week)):'')+'<p>'+esc(m.text)+'</p>').join('')+'</div>'
  }
- return drawer('journal',body,{tabs:tab(page,[['journal','Цели'],['story','Мои дела'],['history','Летопись']])})
+ return drawer('journal',body,{tabs:tab(page,[['journal','Цели'],['story','Мои дела'],['history','Летопись'],['legacy','Наследие']])})
 }
 export function district(s:State){
  const scene=s.hero.scene

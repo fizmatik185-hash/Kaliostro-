@@ -1,11 +1,12 @@
 import { type Cost, type Effect, type State } from '../sim/model'
+import { laterYears } from './later'
 import { rng, season, wars } from '../sim/core'
 
 export type Decision={label:string;result:string;effect:Effect;cost?:Cost;later?:{after:number;effect:Effect;text:string}}
-export type Occasion={id:string;title:string;scene:number;body:string;choices:Decision[];when?:(s:State)=>boolean}
+export type Occasion={id:string;title:string;scene:number;body:string;once?:boolean;choices:Decision[];when?:(s:State)=>boolean}
 
 export const events:Occasion[]=[
- {id:'duty',title:'Колокол в плавильне',scene:1,body:'Рабочие нашли в яме старый бронзовый колокол. На ободе — имена всех, кто погиб в ночь пожара. Из металла получится хорошая партия стволов.',choices:[
+ {id:'duty',once:true,title:'Колокол в плавильне',scene:1,body:'Рабочие нашли в яме старый бронзовый колокол. На ободе — имена всех, кто погиб в ночь пожара. Из металла получится хорошая партия стволов.',choices:[
   {label:'Вернуть колокол городу',result:'На площади впервые за восемь лет ударили к полудню.',effect:{folk:7,authority:3,person:'lida',relation:6}},
   {label:'Отлить оружие',result:'Имена перенесли на стволы. Рабочие ушли после смены молча.',effect:{rifles:6,guild:4,folk:-5}},
   {label:'Дать Брону снять оттиск надписи',result:'На металле сохранилось имя заказчика поддельных печатей.',effect:{clues:2,guild:3},cost:{gold:12}},
@@ -35,7 +36,7 @@ export const events:Occasion[]=[
   {label:'Открыть залы дворца',effect:{folk:5,nobles:-7,authority:2},result:'Пришлось свернуть ковры. В тронном зале разместились двадцать семей.'},
   {label:'Принять зимний караван',cost:{gold:28},effect:{food:20,coal:8,nation:'east',favor:5},result:'Верблюды добрались даже по льду.'},
  ]},
- {id:'spy',title:'Шпион с белой лентой',scene:5,when:s=>s.nations.north.status==='peace',body:'Северный разведчик вошёл в город с белой лентой на рукаве. У него карта мостов и письмо, в котором гарнизон просит мира.',choices:[
+ {id:'spy',once:true,title:'Шпион с белой лентой',scene:5,when:s=>s.nations.north.status==='peace',body:'Северный разведчик вошёл в город с белой лентой на рукаве. У него карта мостов и письмо, в котором гарнизон просит мира.',choices:[
   {label:'Передать ответ Руне',effect:{nation:'north',favor:14,person:'north',relation:8},result:'Караул проводил его тайной тропой.'},
   {label:'Показать карту на совете',effect:{authority:6,nobles:7,nation:'north',favor:-9},result:'Совет потребовал укрепить мосты.'},
  ]},
@@ -54,7 +55,7 @@ export const events:Occasion[]=[
   {label:'Позвать добровольцев',effect:{army:-2,guild:4,folk:2},result:'Двое спасателей ушли из полка работать с шахтёрами.'},
   {label:'Нанять рудокопов',cost:{gold:18},effect:{ore:8,guild:5},result:'Управились за час. Нашли ещё два воза красной руды.'},
  ]},
- {id:'crown',title:'Золотая мерка',scene:3,body:'Дворцовый ювелир предлагает переплавить старые регалии на разменную монету. В сундуке осталась и первая корона династии.',choices:[
+ {id:'crown',once:true,title:'Золотая мерка',scene:3,body:'Дворцовый ювелир предлагает переплавить старые регалии на разменную монету. В сундуке осталась и первая корона династии.',choices:[
   {label:'Сохранить реликвии',effect:{nobles:7,authority:2},result:'Корону вернули под стекло.'},
   {label:'Пустить золото в дело',effect:{gold:65,nobles:-9,authority:-3},result:'В трактирах расплачиваются золотом прежнего монарха.'},
   {label:'Показать реликвии городу',effect:{gold:18,folk:4,nobles:-2},result:'Желающих оказалось столько, что пришлось открывать зал ещё два дня.'},
@@ -63,7 +64,7 @@ export const events:Occasion[]=[
   {label:'Открыть ворота всем',effect:{folk:6,guild:-5,gold:18},result:'К полудню на площади смешались все говоры трёх соседних стран.'},
   {label:'Признать цеховую грамоту',effect:{guild:9,folk:-5,steel:3},result:'Мастера обещали оплатить следующую плавку.'},
  ]},
- {id:'letter',title:'Письмо из погреба',scene:0,when:s=>!s.trial,body:'Казначей Братства предлагает дать показания. Требует неприкосновенности для своей семьи. Адела настаивает, что помилование унизит корону.',choices:[
+ {id:'letter',once:true,title:'Письмо из погреба',scene:0,when:s=>!s.trial,body:'Казначей Братства предлагает дать показания. Требует неприкосновенности для своей семьи. Адела настаивает, что помилование унизит корону.',choices:[
   {label:'Защитить свидетеля',effect:{clues:2,cult:-5,nobles:-6},result:'Семью поселили при дворце. Показания занимают четыре страницы.'},
   {label:'Назначить открытые слушания',effect:{authority:5,nobles:4,cult:-2},result:'На скамье свидетелей вместо него оказалась дочь.'},
  ]},
@@ -76,22 +77,24 @@ export const events:Occasion[]=[
   {label:'Дать работу в карауле',effect:{army:4,folk:-2},result:'Новые часовые знают больше одного языка.'},
   {label:'Найти попутный обоз',effect:{nation:'north',favor:6,nobles:3},result:'К утру переселенцы уехали к северным родным.'},
  ]},
- {id:'heirs',title:'Наследство мастера',scene:1,body:'Две дочери делят мастерскую. Старшая выучила ремесло, младшей покойный оставил деньги и права на чертежи.',choices:[
+ {id:'heirs',once:true,title:'Наследство мастера',scene:1,body:'Две дочери делят мастерскую. Старшая выучила ремесло, младшей покойный оставил деньги и права на чертежи.',choices:[
   {label:'Выкупить чертежи для города',cost:{gold:24},effect:{guild:8,cannons:1},result:'По старым лекалам отлили первую пушку.'},
   {label:'Примирить сестёр',effect:{authority:3,guild:3},result:'На новой вывеске две скрещённые киянки.'},
  ]},
- {id:'peace',title:'Ужин без масок',scene:3,when:s=>s.trial!==''&&wars(s).length===0,body:'Впервые со времён Братства горожане накрывают столы у открытых окон. Двор спорит о том, что считать государственным праздником.',choices:[
+ {id:'peace',once:true,title:'Ужин без масок',scene:3,when:s=>s.trial!==''&&wars(s).length===0,body:'Впервые со времён Братства горожане накрывают столы у открытых окон. Двор спорит о том, что считать государственным праздником.',choices:[
   {label:'День урожая',effect:{food:20,folk:6},result:'Дети украсили окно тронного зала колосьями.'},
   {label:'День общей печати',effect:{authority:5,guild:4,nobles:4},result:'В понедельник подмастерья смогли поставить свои имена рядом с мастерами.'},
  ]},
+ ...laterYears,
 ]
 export const eventById=(id:string)=>events.find(e=>e.id===id)
 export function selectEvent(s:State){
   if(s.week%2!==0||s.week===0)return null
-  const valid=events.filter(e=>!e.when||e.when(s))
+  const valid=events.filter(e=>(s.week>=16||!laterYears.includes(e))&&(!e.once||!s.choices['seen:'+e.id]&&!s.history.includes(e.id))&&(!e.when||e.when(s)))
   const fresh=valid.filter(e=>!s.history.includes(e.id))
-  const deck=fresh.length?fresh:valid.filter(e=>!s.history.slice(-5).includes(e.id))
-  let choice=s.week===2?events[0]:undefined
+  const returning=fresh.filter(e=>laterYears.includes(e)&&e.once)
+  const deck=returning.length&&s.week%4===2?returning:fresh.length?fresh:valid.filter(e=>!s.history.slice(-5).includes(e.id))
+  let choice=s.week===2?events[0]:s.week===18?valid.find(e=>['echo','names','stamp'].includes(e.id)):undefined
   if(!choice&&s.week%4===0&&s.week<=16)choice=valid.find(e=>e.id===['spring','summer','autumn','winter'][season(s)])
   if(!choice)choice=deck[Math.floor(rng(s)*deck.length)]||valid[0]
   s.history.push(choice.id)

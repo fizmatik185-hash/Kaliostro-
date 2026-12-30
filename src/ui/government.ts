@@ -17,7 +17,7 @@ export function promise(s:State){
     text(info.desc)+(info.done?ready('Условия выполнены. Сохраните их до проверки.'):sub('При нарушении слова вы теряете 9 авторитета и 22 поддержки. Влияние Братства вырастет на 4.','red')),'highlight')
 }
 export function kingdom(s:State,p:Plan){
- const warnings=dangers(s)
+ const warnings=dangers(s,p)
  const {defence}=strength(s)
  const list=[['treasury','Казна','coins'],['people','Окружение','people'],['army','Гарнизон','shield'],['world','Державы','map'],['council','Совет','council'],['tech','Открытия','book'],['cult','Братство Золы','fire'],['journal','Цели правления','journal']]
  return drawer('kingdom',

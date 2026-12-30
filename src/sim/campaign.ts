@@ -3,6 +3,7 @@ import { selectEvent } from '../content/events'
 import { factions, goods, type State } from './model'
 import { adjust, allies, clamp, dateOf, lands, maxSeals, note, recordOf, season, sign, wars } from './core'
 import { plan } from './economy'
+import { recordLegacy } from './legacy'
 import { foreignWeek } from './war'
 import { trials, pledgeInfo } from './politics'
 
@@ -92,16 +93,16 @@ export function advance(s:State){
   for(const item of news)if(s.journal[0]?.text!==item)note(s,item)
   if(!news.length)note(s,'Казна '+sign(net.gold)+' · зерно '+sign(net.food)+' · сталь '+sign(net.steel))
   outcome(s,true)
+  if(s.mode!=='lost')recordLegacy(s)
   if(s.mode==='playing'||s.mode==='free')s.event=selectEvent(s)
 }
 
-export function dangers(s:State){
+export function dangers(s:State,p=plan(s)){
   const list:string[]=[]
   if(s.authority<20)list.push('Совет готов отозвать присягу')
   if(s.cult>=75)list.push('Братство готовит переворот')
   if(s.revolts)list.push('Мятеж сословий · '+s.revolts+'/3')
   for(const id of wars(s))list.push(country[id].name+' · до удара '+(s.nations[id].invasion-s.week)+' нед.')
-  const p=plan(s)
   if(p.deficits.gold)list.push('Не хватает жалованья')
   if(p.deficits.food)list.push('Грядёт голод')
   if(p.deficits.coal)list.push('Нечем топить дома')

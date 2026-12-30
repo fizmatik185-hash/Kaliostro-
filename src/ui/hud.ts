@@ -12,6 +12,7 @@ export type Hint={title:string;body:string;page:string;ic:string;label:string}
 export function guidance(s:State,p:Plan):Hint{
   const step=(title:string,body:string,page:string,ic='right',label='Первые шаги')=>({title,body,page,ic,label})
   if(s.event)return step('Ответить на прошение','Решение ждёт королевской печати.','event','scroll','У дверей дворца')
+  if(s.mode==='free')return step('Наследие короны','Свершения, доступные после победы.','legacy','crown','Свободная игра')
   if(!s.quests.lida)return step('Поговорите с Лидой','Нажмите на камеристку или на эту подсказку.','talk:lida','talk')
   if(s.quests.lida==='active'){
     if(!s.finds.includes('books')){
@@ -56,7 +57,7 @@ function toolbar(s:State,t:Tool){
     act(s,cmd,{label:t.kind==='track'?q.title:'Построить',glyph:'check',reason:false,cls:'main'})+'</div></div>'
 }
 function tips(s:State,p:Plan,folded:boolean){
-  const hint=guidance(s,p),warning=dangers(s)
+  const hint=guidance(s,p),warning=dangers(s,p)
   const shown=s.guide||s.event
   if(!shown&&!warning.length)return ''
   if(folded)return '<div class="mission folded">'+ib('hint','scroll','Развернуть подсказку','orb flicker')+'</div>'

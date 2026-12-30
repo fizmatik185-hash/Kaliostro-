@@ -4,6 +4,8 @@ import {charter,confidants,personal} from '../src/content/confidants'
 import {quote} from '../src/sim/actions'
 import {plan,prices,recipes} from '../src/sim/economy'
 import {people,type Person} from '../src/sim/model'
+import {legacy,recordLegacy} from '../src/sim/legacy'
+import {selectEvent} from '../src/content/events'
 import {votes} from '../src/sim/politics'
 import {matchup,strength} from '../src/sim/war'
 import {decode,encode} from '../src/sim/save'
@@ -74,4 +76,34 @@ test('Permanent decisions change actual votes, factories, winter bills, prices a
  for(const [i,entry] of votes(s,'bread').entries()){
   assert.equal(entry.threshold,votes(r.s,'bread')[i].threshold-(i<2?6:0))
  }
+})
+
+test('The decision in the second week returns in the second year and cannot repeat',()=>{
+ for(const [option,scene] of ['echo','names','stamp'].entries()){
+   const r=new Run()
+   r.next();r.next()
+   r.play({type:'decision',option})
+   r.s.week=18
+   r.s.event=selectEvent(r.s)
+   assert.equal(r.s.event!.id,scene)
+   r.play({type:'decision',option:1})
+   assert.equal(r.s.choices['seen:'+scene],'1')
+   for(let w=20;w<160;w+=2){
+     r.s.week=w
+     const e=selectEvent(r.s)!
+     assert.ok(!['duty','echo','names','stamp'].includes(e.id))
+   }
+ }
+})
+test('Honours persist, retain their original dates and are independent of victory',()=>{
+ const r=new Run()
+ r.s.week=9
+ for(const n of Object.values(r.s.nations))n.status='ally'
+ recordLegacy(r.s)
+ const earned=legacy(r.s).filter(f=>f.date)
+ assert.deepEqual(earned.map(f=>f.id),['treaty'])
+ r.s.nations.north.status='peace'
+ r.next()
+ assert.equal(legacy(decode(encode(r.s)).state).find(f=>f.id==='treaty')!.date,9)
+ assert.equal(r.s.mode,'playing')
 })

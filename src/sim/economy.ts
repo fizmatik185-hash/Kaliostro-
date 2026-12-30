@@ -4,7 +4,7 @@ import { building } from '../content/catalog'
 import { goods, nations, type Building, type Cargo, type Good, type Kind, type Plan, type State, type Stock, type Cost, type Line } from './model'
 import { clamp, combine, lands, loyal, owns, recordOf, season } from './core'
 import { mandate, policies } from './provinces'
-import { key, railPath } from './world'
+import { railNetwork } from './rail'
 
 export function upgradeCost(b:Building):Cost{
   const base=building[b.kind].cost
@@ -44,6 +44,7 @@ export function plan(s:State):Plan{
   }
   const q=season(s),winter=q===3
   const on=(kind:Kind)=>s.buildings.filter(b=>b.kind===kind&&!b.paused)
+  const suppliers:Partial<Record<Kind,Building[]>>={ore:on('ore'),coal:on('coal'),smelter:on('smelter')}
   const port=owns(s,'coast'),south=owns(s,'east'),supply=s.techs.includes('supply')
   const provinces=lands(s)
   const hard=s.difficulty==='hard'
@@ -94,12 +95,7 @@ export function plan(s:State):Plan{
     }
     post(building[b.kind].name+' №'+b.id,l.out)
   }
-  const links=new Map<string,number[]>()
-  const link=(a:Building,b:Building)=>{
-    const cacheKey=a.id+'-'+b.id
-    if(!links.has(cacheKey))links.set(cacheKey,railPath(s,a,b).map(key))
-    return links.get(cacheKey)!
-  }
+  const network=railNetwork(s)
   // Each tier grants one transport load. Only successful recipes reserve capacity.
   for(const kind of ['smelter','arsenal'] as const)for(const b of s.buildings.filter(b=>b.kind===kind)){
     const l=line(b)
@@ -107,25 +103,24 @@ export function plan(s:State):Plan{
     const req:Kind[]=kind==='smelter'?['ore','coal']:['smelter']
     const {input:inputs,output:outputs}:{input:Cargo;output:Cargo}=kind==='smelter'?recipe.smelter:b.cannon?recipe.cannon:recipe.rifles
     for(let i=0;i<b.level;i++){
-      const producers:Building[]=[]
+      const producers:{a:Building;end:number}[]=[]
       for(const k of req){
-        const available=on(k)
-        const connected=available.filter(a=>link(a,b).length>0).sort((a,c)=>link(a,b).length-link(c,b).length)
-        const source=connected.find(a=>(capacity.get(a.id)||0)>0)
+        const available=suppliers[k]!
+        const {source,end,connected}=network.nearest(available,b,capacity)
         if(!source){
           const label=building[k].name
-          l.reason=!available.length?'Нужно здание «'+label+'»':!connected.length?'Нет пути · '+label:'Не хватает поставок · '+label
+          l.reason=!available.length?'Нужно здание «'+label+'»':!connected?'Нет пути · '+label:'Не хватает поставок · '+label
           break
         }
-        producers.push(source)
+        producers.push({a:source,end})
       }
       if(l.reason)break
       const missing=goods.find(g=>st[g]<(inputs[g]||0)&&!!inputs[g])
       if(missing){l.reason='Мало '+({coal:'угля',ore:'руды',steel:'стали'} as Partial<Record<Good,string>>)[missing];break}
       for(const g of goods)if(inputs[g])st[g]-=inputs[g]!
-      for(const a of producers){
+      for(const {a,end} of producers){
         const good=a.kind==='coal'?'coal':a.kind==='ore'?'ore':'steel'
-        shipments.push({from:a.id,to:b.id,good,amount:inputs[good]!,path:link(a,b)})
+        shipments.push({from:a.id,to:b.id,good,amount:inputs[good]!,path:network.path(a,end)})
         capacity.set(a.id,capacity.get(a.id)!-1)
       }
       l.loads++

@@ -310,7 +310,10 @@ function command(s:State,m:Move):Command {
       const act=e?.choices[m.option]
       if(!act||!e)return deny('Решение уже принято.')
       return make(act.label,goodsText(act.effect),act.cost||{},'',t=>{
-        t.event=null;t.choices['event'+t.week]=e.id+'-'+m.option
+        t.event=null
+        if(e.once)t.choices['seen:'+e.id]='1'
+        t.choices['event'+t.week]=e.id+'-'+m.option
+        if(t.week>66)delete t.choices['event'+(t.week-64)]
         adjust(t,act.effect)
         if(act.later)t.delayed.push({week:t.week+act.later.after,text:act.later.text,effect:act.later.effect})
         return act.result
