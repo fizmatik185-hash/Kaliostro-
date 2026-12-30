@@ -1,0 +1,134 @@
+import { building,resource,seasonNames,seasonText } from '../content/catalog'
+import { season,sign,spending } from '../sim/core'
+import { foodCapacity,prices } from '../sim/economy'
+import { goods,kinds,type Building,type Good,type Kind,type Plan,type State } from '../sim/model'
+import { quote } from '../sim/actions'
+import { balance,button,esc,icon,picture,stamp } from './shared'
+import { act,actionId,amount,card,costOf,deltaList,drawer,effectText,gap,head,kicker,link,nav,pair,ready,row,statusBar,sub,tab,tag,text,tip } from './components'
+
+const stockTabs=(page:string)=>tab(page,[['treasury','Сводка'],['market','Рынок'],['taxes','Налоги'],['calendar','Сезоны']])
+const buildTabs=(page:string)=>tab(page,[['build','Построить'],['production','Здания'],['network','Рельсы']])
+const economy=(s:State,page:string,body:string)=>drawer('treasury',body,{tabs:stockTabs(page),top:page==='treasury'?'':statusBar(s)})
+const industry=(s:State,page:string,body:string)=>drawer('production',body,{tabs:buildTabs(page),top:statusBar(s),heading:'Промышленность'})
+export function ledger(s:State,p:Plan){
+ return '<table class="ledger"><thead><tr><th>Ресурс</th><th>Запас</th><th>Итог недели</th><th>Будет</th></tr></thead><tbody>'+
+ goods.map(g=>'<tr><td>'+stamp(g)+resource[g]+'</td><td>'+s.stock[g]+'</td><td>'+balance(p.net[g])+'</td><td>'+(p.deficits[g]?'<span class="red">−'+p.deficits[g]+'</span>':p.stock[g])+'</td></tr>').join('')+'</tbody></table>'
+}
+export function treasury(s:State,p:Plan){
+ return economy(s,'treasury',
+  ledger(s,p)+
+  sub('Зернохранилища вмещают '+foodCapacity(s)+' зерна. Излишки автоматически продаются за треть цены в монетах.')+
+  (p.notes.length?tip(p.notes.join(' '),'warn',Object.keys(p.deficits).length?'warning':''):'')+
+  row(nav('taxes','Налог '+s.tax+'%','tax'),nav('market','На рынок','market','main'))+
+  head('Доходы и расходы',tag('За неделю'))+
+  '<div class="rows">'+p.balances.map(b=>pair(esc(b.label),deltaList(b.delta))).join('')+'</div>'+
+  (Object.values(p.changes).some(Boolean)?tip('При таких запасах · '+effectText(p.changes),'scales'):'')+
+  link('edict','Издать указ'))
+}
+export function market(s:State){
+ const items=goods.filter((g):g is Exclude<Good,'gold'>=>g!=='gold')
+ return economy(s,'market',tip('Цены зависят от сезона и торговых договоров. За неделю можно купить и продать по четыре партии каждого товара.','market')+
+ items.map(g=>{
+   const price=prices(s,g)
+   return card(head(stamp(g)+' '+resource[g]+' × '+price.lot,tag('Запас '+s.stock[g]))+
+    row(...[true,false].map(buy=>{
+      const m={type:'trade' as const,good:g,buy},q=quote(s,m)
+      return button(actionId(m),(buy?'Купить ':'Продать ')+amount('gold',buy?price.buy:price.sell),'btn '+(buy?'main':''),buy?'Купить · '+resource[g]:'Продать · '+resource[g],!q.ok,'data-move="trade"')
+    })))
+ }).join('')+link('world','Заключить торговый договор'))
+}
+export function taxes(s:State,p:Plan){
+ const info=[
+  'Горожане +2, цеха +1. При довольных горожанах растёт авторитет.',
+  'Обычная ставка. При довольных горожанах растёт авторитет.',
+  'Горожане −2 в неделю. Знать и мастера не возражают.',
+  'Горожане −5, цеха −3, знать −2 и авторитет −2 в неделю.',
+ ]
+ const income=p.balances.find(b=>b.label==='Налоги и владения')!.delta.gold!
+ return economy(s,'taxes',
+  head('Подати и земли',tag('+'+income+' мон.'))+
+  text('Ставку можно менять до конца недели. Доход также зависит от числа владений и поддержки горожан.')+
+  [5,10,15,20].map((rate,i)=>{
+    const diff=Math.floor(((s.difficulty==='hard'?2.25:2.55)+s.factions.folk/105)*rate)-Math.floor(((s.difficulty==='hard'?2.25:2.55)+s.factions.folk/105)*s.tax)
+    return button(actionId({type:'tax',rate}),'<b>'+rate+'%</b><span><strong>Казна за неделю '+balance(p.net.gold+diff)+'</strong><small>'+info[i]+'</small></span>'+icon(rate===s.tax?'done':'next'),'pick-row '+(rate===s.tax?'picked':''),'Установить налог '+rate+'%',false,'data-move="tax"')
+  }).join('')+
+  link('council','Посмотреть поддержку сословий'))
+}
+export function calendar(s:State,p:Plan){
+ const q=season(s)
+ return economy(s,'calendar',head('Год '+(1+Math.floor(s.week/16)),tag('Неделя '+(s.week%16+1)+' из 16'))+
+ tip('Год длится 16 недель. На каждом ходу вы решаете, когда завершить неделю. Пока вы в пути, время не идёт.','clock')+
+ seasonNames.map((name,i)=>card(head(name,i===q?tag('Сейчас · '+(s.week%4+1)+'/4','green'):'')+text(seasonText[i])+sub('Зерно с фермы первого уровня · '+[10,16,24,0][i]+' без улучшений.'),i===q?'highlight':'')).join('')+
+ tip('В ближайший ход · '+(p.net.food>=0?'+':'')+p.net.food+' зерна, '+sign(p.net.coal)+' угля.','wheat')+nav('next','Завершить неделю','right','main'))
+}
+
+function buildingChoice(s:State,k:Kind){
+ const b=building[k],cost={...b.cost,seals:1}
+ const short=spending(s,cost)
+ const noVein=(k==='coal'||k==='ore')&&s.buildings.filter(f=>f.kind===k).length>=2
+ return button('place:'+k,picture(b.art)+'<span><strong>'+b.name+'</strong>'+costOf(s,cost)+'<small>'+(noVein?'Все месторождения заняты.':short||b.size+' × '+b.size+' · содержание '+b.upkeep+' мон.')+'</small></span>'+icon('next'),'pick-row building-choice',b.name,noVein)
+}
+export function construction(s:State){
+ return industry(s,'build',
+  tip('Выберите здание. Мастер предложит участок, который можно сменить касанием карты. Печать и материалы спишутся после подтверждения.','hammer')+
+  head('Промышленная цепь')+kinds.slice(0,4).map(k=>buildingChoice(s,k)).join('')+
+  link('network','Железная дорога','rail')+
+  head('Хозяйство и защита')+kinds.slice(4).map(k=>buildingChoice(s,k)).join('')+link('market','Купить материалы'))
+}
+function floorInfo(b:Building,p:Plan){
+ const l=p.lines.find(x=>x.id===b.id)!
+ if(l.reason&&!l.loads||b.paused)return tag(l.reason,b.paused?'soft':'red')
+ if(b.kind==='fort')return tag('Оборона +'+b.level*14,'green')
+ if(b.kind==='barn')return tag('Вместимость +'+b.level*100,'green')
+ return deltaList(l.out)+(l.reason?tag(l.reason,b.kind==='farm'?'':'red'):'')
+}
+export function production(s:State,p:Plan){
+ return industry(s,'production',
+  card(kicker('На этой неделе')+head('От шахты до оружейной')+
+   '<div class="supply">'+picture('coal')+'<i>+</i>'+picture('ore')+icon('right')+picture('smelter')+icon('right')+picture('arsenal')+'</div>'+
+   row(link('network','Поставки · '+p.shipments.length,'rail')))+
+  head('Ваши здания',tag(String(s.buildings.length)))+
+  (s.buildings.length?s.buildings.map(b=>button('facility:'+b.id,picture(b.kind)+'<span><strong>'+building[b.kind].name+' №'+b.id+'</strong><small>Уровень '+b.level+' · '+(b.paused?'стоит':building[b.kind].upkeep*b.level+' мон. в неделю')+'</small>'+floorInfo(b,p)+'</span>'+icon('next'),'pick-row facility-row')).join(''):tip('Зданий нет. Заложите первую шахту.'))+
+  nav('build','Поставить здание','hammer','main'))
+}
+const pairings=(s:State,which?:number)=>{
+ const rows:string[]=[]
+ for(const furnace of s.buildings.filter(b=>b.kind==='smelter')){
+  for(const b of s.buildings.filter(b=>['coal','ore','arsenal'].includes(b.kind))){
+    if(which&&which!==furnace.id&&which!==b.id)continue
+    const [a,z]=b.kind==='arsenal'?[furnace,b]:[b,furnace]
+    const m={type:'rail' as const,from:a.id,to:z.id}
+    const q=quote(s,m),linked=q.reason==='Уже соединены.'
+    rows.push(card('<div class="rail-links">'+picture(a.kind)+icon('right')+picture(z.kind)+'<span>'+building[a.kind].name+' №'+a.id+'<br/>'+building[z.kind].name+' №'+z.id+'</span></div>'+
+     (linked?ready('Путь проложен'):sub(q.description.split(' · ').pop()||'')+act(s,m,{glyph:'rail',cls:'main'})),'route-card'))
+  }
+ }
+ return rows.join('')||tip('Для маршрута нужна плавильня и хотя бы одна шахта, бур или оружейная.','rail')
+}
+export function network(s:State,p:Plan){
+ return industry(s,'network',
+  head('Железная дорога',tag(s.rails.length+' секц.'))+
+  tip('Рельсы соединяют края зданий. Автопрокладка использует свободные клетки. Каждый уровень поставщика обслуживает одну партию в неделю.','rail')+
+  (p.shipments.length?'<div class="rows">'+p.shipments.map(x=>pair('№'+x.from+' → №'+x.to,amount(x.good,x.amount))).join('')+'</div>':'')+
+  pairings(s)+nav('place:track','Уложить или снять одну секцию','hammer')+link('build','Добавить здание'))
+}
+export function facilityPage(s:State,p:Plan,id:number){
+ const b=s.buildings.find(x=>x.id===id)
+ if(!b)return production(s,p)
+ const l=p.lines.find(x=>x.id===id)!
+ const item=building[b.kind]
+ const related=({coal:['smelter'],ore:['smelter'],smelter:['coal','ore','arsenal'],arsenal:['smelter']} as Partial<Record<Kind,Kind[]>>)[b.kind]
+ return drawer('production',
+  '<div class="building-head">'+picture(b.kind)+'<div>'+kicker('Уровень '+b.level+' из 3')+head(item.name+' №'+b.id)+floorInfo(b,p)+'</div></div>'+
+  text(item.desc)+
+  card(pair('Содержание',amount('gold',b.paused?0:item.upkeep*b.level))+
+    (l.loads&&Object.keys(l.input).length?pair('Сырьё',deltaList(l.input,true)):'')+(Object.keys(l.out).length?pair('За неделю',deltaList(l.out)):'')+
+    (b.kind==='arsenal'?pair('Заказ',b.cannon?'Пушки':'Ружья')+act(s,{type:'recipe',id},{glyph:'factory'}):''))+
+  row(nav('show:'+id,'На карте','pin'),act(s,{type:'toggle',id},{glyph:b.paused?'play':'pause'}))+
+  (related?head('Пути снабжения')+pairings(s,id)+
+    related.filter(k=>!s.buildings.some(b=>b.kind===k)).map(k=>link('place:'+k,'Построить · '+building[k].name,'plus')).join(''):'')+
+  head('Управление')+
+  gap(b.level<3?act(s,{type:'upgrade',id},{glyph:'up',details:true}):ready('Наивысший уровень'),
+  act(s,{type:'demolish',id},{ask:true,glyph:'trash',cls:'danger'})),
+  {heading:'Управление зданием',top:statusBar(s),back:'production'})
+}
