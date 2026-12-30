@@ -4,7 +4,9 @@ import { chromium } from 'playwright'
 import assert from 'node:assert/strict'
 import { existsSync } from 'node:fs'
 import { site } from './server.mjs'
-import { peaceful } from './harness.ts'
+import { conquest, peaceful } from './harness.ts'
+
+const expand = process.argv.includes('--conquest')
 
 const host = await site()
 const path = process.env.BROWSER_PATH || (existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined)
@@ -29,7 +31,8 @@ const shot = async (name) => {
   if (process.env.CAPTURE === '1') {
     await page.waitForTimeout(150)
     await page.screenshot({
-      path: 'reports/' + (process.env.RUN_TAG || 'campaign') + '-' + name + '.jpg',
+      path:
+        'reports/' + (process.env.RUN_TAG || 'campaign') + (expand ? '-conquest' : '') + '-' + name + '.jpg',
       quality: 92,
     })
   }
@@ -52,6 +55,7 @@ const economic = (s) => ({
   laws: s.laws,
   techs: s.techs,
   event: s.event,
+  choices: s.choices,
 })
 const perform = async (move) => {
   const options = page.locator('button[data-move="' + move.type + '"]:enabled' + visible)
@@ -118,6 +122,12 @@ const navigate = async (move) => {
       await press('treasury')
       await press('market')
       return
+    case 'battle':
+      await press('world')
+      await press('nation:' + move.nation)
+      await press('battle:' + move.nation)
+      return
+    case 'govern':
     case 'diplomacy':
       await press('world')
       await press('nation:' + move.nation)
@@ -135,15 +145,16 @@ try {
   await page.goto(host.url)
   await press('mute')
   await press('new')
-  await press('sex:queen')
-  await page.fill('#ruler-name', 'Ника')
+  await press(expand ? 'sex:king' : 'sex:queen')
+  await page.fill('#ruler-name', expand ? 'Мирон' : 'Ника')
   await press('difficulty:normal')
   await page.uncheck('#guide-choice')
   await press('start')
   await page.locator('.hud').waitFor()
   const s = await state()
   const plan = []
-  const run = peaceful('normal', s.seed, false, (move, after) => plan.push({ move, want: economic(after) }))
+  const record = (move, after) => plan.push({ move, want: economic(after) })
+  const run = expand ? conquest(s.seed, record) : peaceful('normal', s.seed, false, record)
   assert.equal(run.s.mode, 'won')
   console.log('Playing', plan.length, 'moves, seed', s.seed, 'on', host.url)
   for (const { move, want } of plan) {
@@ -162,6 +173,16 @@ try {
     assert.deepEqual(economic(actual), want, JSON.stringify(move) + ' at ' + want.week)
   }
   await page.locator('.victory').waitFor()
+  const win = await state()
+  assert.equal(win.hero.sex, expand ? 'king' : 'queen')
+  for (const id of ['east', 'coast']) {
+    assert.equal(win.nations[id].status, expand ? 'annexed' : 'ally')
+    if (expand) {
+      assert.equal(win.nations[id].lands, 2)
+      assert.equal(win.choices['province:' + id], 'charter')
+    }
+  }
+  console.log(expand ? 'Both states annexed with local government' : 'Both alliances ratified')
   await shot('victory')
   await perform({ type: 'continue' })
   await page.locator('.victory').waitFor({ state: 'hidden' })

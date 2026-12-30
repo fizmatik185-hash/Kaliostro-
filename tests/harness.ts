@@ -4,7 +4,7 @@ import { execute, quote } from '../src/sim/actions'
 import { arrivals, perimeter, sites, suggest, walk, whereabouts } from '../src/sim/world'
 import { leads } from '../src/content/stories'
 import { decode, encode } from '../src/sim/save'
-import type { Difficulty, Move, Person, Point, Scene, State } from '../src/sim/model'
+import type { Difficulty, Move, Person, Point, Scene, State, Sex } from '../src/sim/model'
 
 export class Run {
   s: State
@@ -13,8 +13,9 @@ export class Run {
     seed = 42,
     public reload = false,
     private observe?: (m: Move, s: State) => void,
+    sex: Sex = 'queen',
   ) {
-    this.s = newGame('queen', 'Ника', difficulty, seed)
+    this.s = newGame(sex, sex === 'queen' ? 'Ника' : 'Мирон', difficulty, seed)
   }
   play(m: Move) {
     const result = execute(this.s, m)
@@ -89,13 +90,34 @@ export class Run {
   }
 }
 
+function conquer(r: Run) {
+  if (r.s.week < 6 || r.s.stock.cannons < 2) return
+  for (const nation of ['east', 'coast'] as const) {
+    if (r.s.nations[nation].lands > 0 && !r.s.choices['province:' + nation])
+      r.maybe({ type: 'govern', nation, policy: 'charter' })
+    if (r.s.nations[nation].status === 'annexed') continue
+    if (r.s.army >= 23 && r.s.stock.rifles >= 20 && r.s.stock.food >= 25) {
+      if (r.s.nations[nation].status === 'peace') r.maybe({ type: 'diplomacy', nation, action: 'declare' })
+      r.maybe({ type: 'battle', nation, tactic: 'siege' })
+    }
+    break
+  }
+}
+
+export function conquest(seed: number, observe?: (m: Move, s: State) => void) {
+  return playCampaign(new Run('normal', seed, false, observe, 'king'), true)
+}
+
 export function peaceful(
   difficulty: Difficulty = 'normal',
   seed = 42,
   reload = false,
   observe?: (m: Move, s: State) => void,
 ) {
-  const r = new Run(difficulty, seed, reload, observe)
+  return playCampaign(new Run(difficulty, seed, reload, observe), false)
+}
+
+function playCampaign(r: Run, expand: boolean) {
   r.industry()
   r.search('books')
   r.search('ruins')
@@ -117,7 +139,7 @@ export function peaceful(
   r.maybe({ type: 'trial', method: 'justice' })
   r.maybe({ type: 'council', law: 'bread' })
   r.next()
-  // Spend only earned money. Make no conquest and recover from expensive court events.
+  // Both strategies must pay for everything. Save wood and provisions for sieges and governors.
   for (let i = 0; i < 40 && r.s.mode === 'playing'; i++) {
     r.decide()
     const hard = r.s.difficulty === 'hard'
@@ -137,18 +159,20 @@ export function peaceful(
     if (!r.s.quests.north && r.s.stock.coal >= 10) r.story('north')
     if (r.s.stock.ore > 12) r.maybe({ type: 'trade', good: 'ore', buy: false })
     if (r.s.stock.rifles > (hard ? 31 : 23)) r.maybe({ type: 'trade', good: 'rifles', buy: false })
-    if (r.s.stock.wood > 27) r.maybe({ type: 'trade', good: 'wood', buy: false })
-    if (r.s.stock.food < 34) r.maybe({ type: 'trade', good: 'food', buy: true })
+    if (r.s.stock.wood > (expand ? 48 : 27)) r.maybe({ type: 'trade', good: 'wood', buy: false })
+    if (r.s.stock.food < (expand ? 78 : 34)) r.maybe({ type: 'trade', good: 'food', buy: true })
     if (r.s.stock.coal < 6 && r.s.week % 16 >= 10) r.maybe({ type: 'trade', good: 'coal', buy: true })
     if (r.s.authority < (hard ? 80 : 70) && r.s.stock.food >= 54) r.maybe({ type: 'edict', id: 'relief' })
     if (r.s.army < (hard ? 36 : 30) && r.s.stock.food >= 38) r.maybe({ type: 'edict', id: 'levy' })
     if (r.s.nations.north.favor < 21) r.maybe({ type: 'diplomacy', nation: 'north', action: 'gift' })
-    for (const n of ['coast', 'east'] as const) {
-      const state = r.s.nations[n]
-      if (state.status === 'ally') continue
-      if (state.favor < 70) r.maybe({ type: 'diplomacy', nation: n, action: 'gift' })
-      else r.maybe({ type: 'diplomacy', nation: n, action: 'alliance' })
-    }
+    if (expand) conquer(r)
+    else
+      for (const n of ['coast', 'east'] as const) {
+        const state = r.s.nations[n]
+        if (state.status === 'ally') continue
+        if (state.favor < 70) r.maybe({ type: 'diplomacy', nation: n, action: 'gift' })
+        else r.maybe({ type: 'diplomacy', nation: n, action: 'alliance' })
+      }
     for (const law of ['bread', 'service', 'freeguild'] as const)
       if (r.s.laws.length < target) r.maybe({ type: 'council', law })
     for (const tech of ['crop', 'pump', 'supply'] as const)

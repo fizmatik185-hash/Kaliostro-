@@ -1,6 +1,6 @@
 # Калиостро
 
-**[Играть в Калиостро](https://fizmatik185-hash.github.io/Kaliostro-/)** · [Правила и баланс](docs/design.md) · [Архитектура](docs/architecture.md) · [Проверки](docs/testing.md)
+**[Играть в Калиостро](https://fizmatik185-hash.github.io/Kaliostro-/)** · [Правила и баланс](docs/design.md) · [Архитектура](docs/architecture.md) · [Проверки](docs/testing.md) · [Скачать сборку](https://github.com/fizmatik185-hash/Kaliostro-/releases/latest)
 
 Однопользовательская изометрическая стратегия о новом монархе, первых мануфактурах и тайне Братства Золы. Работает на русском языке в браузере телефона, планшета и компьютера.
 
@@ -67,6 +67,7 @@ npm run dev
 | `npm run test:layout` | Геометрия интерфейса на разных экранах |
 | `npm run test:browser` | Сценарии Playwright на собранной версии |
 | `npm run test:campaign` | Полная мирная партия через интерфейс, победа и переход в свободную игру |
+| `npm run test:conquest` | Полная военная партия через интерфейс, присоединение двух держав и самоуправление |
 | `npm run test:touch` | Касания, жесты и смена ориентации во время стройки |
 | `npm run test:offline` | Повреждённая сборка, инкрементальная загрузка и запуск без сети |
 | `npm run verify` | Сборка, тесты правил, баланс и браузерные проверки |
