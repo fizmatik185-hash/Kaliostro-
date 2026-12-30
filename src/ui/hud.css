@@ -246,3 +246,25 @@
 .hud.quarter-1{--tint:#ffb5360b}
 .hud.quarter-2{--tint:#dc611417}
 .hud.quarter-3{--tint:#8ddfff18}
+
+.seals.numbered{align-items:center;line-height:1;font-size:.92em;gap:4px}
+.hud-wealth.compact .hud-good{padding-inline:clamp(4px,.78vw,15px)}
+@media(max-width:830px){
+ .hud-wealth.compact .hud-good{padding-inline:3px}
+}
+@media(max-width:715px) and (min-height:501px),(max-width:549px){
+ .hud-wealth.compact .hud-good{padding-inline:0}
+ .hud-wealth.compact .hud-good>span{flex-direction:column;gap:0;align-items:flex-start}
+}
+@media(max-width:350px){
+ .calendar .season-symbol{display:none}
+ .calendar{padding-inline:7px}
+ .hud-top{gap:3px}
+ .royal-stats>span{gap:3px}
+}
+@media(min-width:550px) and (max-width:590px) and (max-height:500px){
+ .royal-hud{padding-right:5px}
+ .calendar{padding-inline:6px}
+ .hud-wealth .hud-good{padding-inline:3px}
+ .royal-stats>span{gap:3px}
+}

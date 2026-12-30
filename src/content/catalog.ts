@@ -60,7 +60,7 @@ export const person:Record<Person,{name:string;role:string;portrait:number;benef
   general:{name:'Северин',role:'Генерал',portrait:3,benefit:'Опытные офицеры дают +8 к силе войска.'},
   countess:{name:'Адела Радович',role:'Глава знати',portrait:4,benefit:'Снижает порог голосования знати на 10.'},
   smith:{name:'Брон',role:'Старший литейщик',portrait:5,benefit:'На каждую плавку уходит на 1 руду меньше.'},
-  baker:{name:'Марта',role:'Староста пекарей',portrait:6,benefit:'Берегут 2 зерна в неделю.'},
+  baker:{name:'Марта',role:'Староста пекарей',portrait:6,benefit:'Пекари экономят 2 зерна в неделю.'},
   scribe:{name:'Остен',role:'Архивариус',portrait:7,benefit:'Помогает разоблачить Братство, даёт 2 улики.'},
   ranger:{name:'Ян',role:'Лесничий',portrait:8,benefit:'Даёт проводников отрядам на обходном манёвре.'},
   north:{name:'Руна',role:'Воевода Нордхольма',portrait:9,benefit:'Служба воеводы даёт +10 к силе войска.'},

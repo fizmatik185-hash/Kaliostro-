@@ -17,15 +17,16 @@
     "terrain": "tsx scripts/ground.ts",
     "test:layout": "node tests/layout.mjs",
     "profile": "node tests/performance.mjs",
-    "verify": "npm test && npm run build && npm run test:layout && npm run test:browser",
+    "verify": "npm run build && npm test && npm run balance && npm run test:layout && npm run test:touch && npm run test:offline && npm run test:campaign && npm run test:browser",
     "test:campaign": "tsx tests/campaign.mjs",
-    "test:offline": "node tests/offline.mjs"
+    "test:offline": "node tests/offline.mjs",
+    "test:touch": "node tests/touch.mjs"
   },
   "devDependencies": {
     "@types/node": "^24.19.5",
     "playwright": "^1.62.1",
     "prettier": "^3.10.3",
-    "sharp": "^0.34.5",
+    "sharp": "^0.35.6",
     "tsx": "^4.23.18",
     "typescript": "^6.0.3",
     "vite": "^8.4.6"

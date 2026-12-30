@@ -1,3 +1,4 @@
+import {readFileSync} from 'node:fs'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import { newGame, lands, season } from '../src/sim/core'
@@ -241,4 +242,15 @@ test('Suspended tab cannot replace newer progress and a new reign leaves a backu
  assert.equal(c.save(over,true),'ok')
  assert.equal(readSlot('backup',storage)!.state.difficulty,'hard')
  assert.equal(readSlot('auto',storage)!.state.difficulty,'normal')
+})
+
+test('The public 1.0.0 edition migrates without changing stock, steel shipments, positions or active quests',()=>{
+ const raw=readFileSync(new URL('./fixtures/1.0.0.json',import.meta.url),'utf8')
+ const snapshot=decode(raw)
+ assert.deepEqual(snapshot,JSON.parse(raw))
+ assert.equal(snapshot.state.quests.lida,'active')
+ assert.equal(plan(snapshot.state).shipments.length,3)
+ const next=execute(snapshot.state,{type:'next'}).state
+ assert.equal(next.progress.steel,6)
+ assert.equal(next.event?.id,'duty')
 })

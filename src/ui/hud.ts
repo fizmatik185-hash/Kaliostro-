@@ -45,8 +45,10 @@ const dock=[
   ['build','Стройка','hammer'],['production','Заводы','factory'],['council','Совет','council'],['people','Двор','people'],
   ['army','Войско','shield'],['world','Державы','map'],['cult','Братство','fire'],['journal','Журнал','journal'],
 ]
-const seals=(s:State)=>'<span class="seals" aria-label="Печатей осталось '+s.seals+'">'+Array.from({length:Math.max(s.seals,maxSeals(s))},(_,i)=>'<i class="'+(i<s.seals?'solid':'empty')+'"></i>').join('')+'</span>'
-const monetary=(s:State,p:Plan,g:Good)=>button('treasury',stamp(g)+'<span><b>'+s.stock[g]+'</b><small class="'+(p.net[g]>=0?'green':'red')+'">'+sign(p.net[g])+'</small></span>','hud-good money-'+g,resource[g]+' · '+s.stock[g]+' ('+sign(p.net[g])+' за неделю)')
+const shortAmount=(value:number)=>value<1000?String(value):Math.floor(value/1000)+'к'
+const seals=(s:State)=>Math.max(s.seals,maxSeals(s))>4?
+ '<span class="seals numbered"><i class="solid"></i>'+s.seals+'/'+maxSeals(s)+'</span>':'<span class="seals" aria-label="Печатей осталось '+s.seals+'">'+Array.from({length:Math.max(s.seals,maxSeals(s))},(_,i)=>'<i class="'+(i<s.seals?'solid':'empty')+'"></i>').join('')+'</span>'
+const monetary=(s:State,p:Plan,g:Good)=>button('treasury',stamp(g)+'<span><b>'+shortAmount(s.stock[g])+'</b><small class="'+(p.net[g]>=0?'green':'red')+'">'+sign(p.net[g])+'</small></span>','hud-good money-'+g,resource[g]+' · '+s.stock[g]+' ('+sign(p.net[g])+' за неделю)')
 const dockButton=([page,title,glyph]:string[])=>button(page,icon(glyph)+'<span>'+title+'</span>','dock-btn dock-'+page,panels[page]?.[0]||title)
 export const toolCommand=(t:Tool)=>t.kind==='track'?{type:'track' as const,x:t.pos.x,y:t.pos.y}:{type:'build' as const,kind:t.kind,x:t.pos.x,y:t.pos.y}
 function toolbar(s:State,t:Tool){
@@ -75,7 +77,7 @@ export function hud(s:State,p:Plan,tool:Tool|null,folded:boolean){
  const where=atHome?'Калиостро':place[scene]
  return '<div class="hud '+(outdoor(scene)?'quarter-'+q:'interior')+(tool?' is-building':'')+'">'+
  '<div class="hud-top">'+button('kingdom',portrait(s.hero.sex==='king'?0:1)+'<span class="royal-stats"><b>'+esc(s.hero.name)+'</b><span>'+icon('crown')+s.authority+'<i class="short-rule"></i>'+seals(s)+'</span></span>','royal-hud hud-box','Королевство · авторитет '+s.authority+' · печатей '+s.seals)+
- '<div class="hud-wealth hud-box">'+(['gold','food','wood','steel','coal','ore','rifles','cannons'] as Good[]).map(g=>monetary(s,p,g)).join('')+ib('treasury','expand','Все ресурсы')+'</div>'+
+ '<div class="hud-wealth hud-box'+(Object.values(s.stock).some(n=>n>=1000)?' compact':'')+'">'+(['gold','food','wood','steel','coal','ore','rifles','cannons'] as Good[]).map(g=>monetary(s,p,g)).join('')+ib('treasury','expand','Все ресурсы')+'</div>'+
  '<div class="hud-time">'+button('calendar','<span class="season-symbol s'+q+'">'+icon(seasonIcons[q])+'</span><span><b>'+seasonNames[q]+' · '+year+'</b><small>Неделя '+week+' из 4</small></span>','calendar hud-box',seasonLabel)+ib('pause','menu','Меню','orb')+'</div></div>'+
  (!tool?tips(s,p,folded):'')+
  '<div class="map-tools">'+ib('zoomIn','plus','Приблизить','orb zoom')+ib('zoomOut','minus','Отдалить','orb zoom')+ib('center','locate','К правителю','orb')+

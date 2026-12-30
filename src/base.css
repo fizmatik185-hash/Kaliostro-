@@ -208,7 +208,7 @@ small,.tiny{font-size:.82rem;line-height:1.5}
   .create-inner{padding:var(--safe-t) 26px var(--safe-b);gap:10px}
 }
 @media(max-aspect-ratio:1/1){
-  .art-title{background:linear-gradient(0deg,#07131afc 0%,#09151cea 21%,#09151d95 46%,transparent 74%),url('/art/dawn.webp') 64% 12%/auto max(83%,57vw) no-repeat}
+  .art-title{background:linear-gradient(0deg,#07131afc 0%,#09151cea 21%,#09151d95 46%,transparent 74%),url('/art/dawn.webp') 64% 0%/auto max(83%,57vw) no-repeat}
   .title-main{left:50%;width:96%;top:auto;transform:translateX(-50%);bottom:calc(var(--safe-b) + 9%);gap:min(4.9vh,49px)}
   .main-crest{width:clamp(78px,11vh,141px);margin-bottom:1.15vh}
   .identity h1{font-size:min(13vw,9.5vh)}
